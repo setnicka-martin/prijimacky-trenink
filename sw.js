@@ -14,10 +14,16 @@ const FILES = [
   'js/state.js',
   'js/training.js',
   'js/tasks/arithmetic.js',
+  'js/tasks/column-chart.js',
+  'js/tasks/digit-counting.js',
+  'js/tasks/figure-sequence.js',
   'js/tasks/fraction-of-number.js',
+  'js/tasks/grid-area.js',
   'js/tasks/helpers.js',
   'js/tasks/index.js',
   'js/tasks/order-of-operations.js',
+  'js/tasks/shared-work.js',
+  'js/tasks/time-word-problem.js',
 ];
 
 self.addEventListener('install', event => {
