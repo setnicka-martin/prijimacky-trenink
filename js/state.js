@@ -1,10 +1,10 @@
 // Uložený postup: načtení, uložení a přenos souborem.
 
-const STORAGE_KEY = 'prijimacky-trenink';
-const VERSION = 1;
+const STORAGE_KEY = 'prijimacky-trenink-2';
+const VERSION = 2;
 
 export function createState() {
-  return { version: VERSION, stars: {}, days: {} };
+  return { version: VERSION, stars: {}, days: {}, seen: {} };
 }
 
 export function loadState(storage) {
@@ -27,7 +27,9 @@ export function importState(text) {
     && isObject(state.stars)
     && Object.values(state.stars).every(isTypeStars)
     && isObject(state.days)
-    && Object.entries(state.days).every(([day, count]) => isDateKey(day) && Number.isInteger(count) && count > 0);
+    && Object.entries(state.days).every(([day, count]) => isDateKey(day) && Number.isInteger(count) && count > 0)
+    && isObject(state.seen)
+    && Object.values(state.seen).every(isTypeSeen);
   if (!isValid) throw new Error('Neplatný postup');
   return state;
 }
@@ -39,9 +41,12 @@ function isTypeStars(typeStars) {
 function isStar(star) {
   return isObject(star)
     && isIntegerBetween(star.color, 0, 3)
-    && isIntegerBetween(star.streak, 0, 2)
-    && (star.from === null || isDateKey(star.from))
-    && typeof star.wrong === 'boolean';
+    && (star.from === null || isDateKey(star.from));
+}
+
+function isTypeSeen(typeSeen) {
+  return Array.isArray(typeSeen) && typeSeen.length === 3
+    && typeSeen.every(keys => Array.isArray(keys) && keys.every(key => typeof key === 'string'));
 }
 
 function isObject(value) {

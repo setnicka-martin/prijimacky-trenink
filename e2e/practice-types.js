@@ -5,9 +5,9 @@ function createType(number, questions) {
   return {
     id: `practice-${number}`,
     title: `Cvičný typ ${number}`,
-    drawParameters: () => ({}),
-    build: level => ({
-      text: `Cvičná úloha ${number}, obtížnost ${level}`,
+    drawParameters: (level, random) => ({ number: 1 + Math.floor(random() * 5) }),
+    build: (level, parameters) => ({
+      text: `Cvičná úloha ${number}, obtížnost ${level}, zadání ${parameters.number}`,
       questions,
       solution: ['První krok postupu', 'Druhý krok postupu'],
     }),

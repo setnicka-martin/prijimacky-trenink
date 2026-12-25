@@ -1,8 +1,6 @@
 // Pravidla hvězd a řady. Bez přístupu ke stránce, úložišti a aktuálnímu času.
 // Datum je všude text RRRR-MM-DD v místním čase, porovnává se jako text.
 
-export const NEEDED_STREAK = 3;
-export const MIN_TASKS_PER_DAY = 3;
 // Odstup ve dnech po získání bronzu (1) a stříbra (2).
 export const WAIT_DAYS = { 1: 7, 2: 21 };
 
@@ -22,8 +20,8 @@ export function addDays(dateKey, count) {
   return new Date(Date.UTC(year, month - 1, day + count)).toISOString().slice(0, 10);
 }
 
-export function createTypeStars() {
-  return [0, 1, 2].map(() => ({ color: 0, streak: 0, from: null, wrong: false }));
+export function getTypeStars(stars, typeId) {
+  return stars[typeId] ?? [0, 1, 2].map(() => ({ color: 0, from: null }));
 }
 
 export function isUnlocked(typeStars, level) {
@@ -34,35 +32,41 @@ export function isDue(star, today) {
   return star.color < GOLD && (star.from === null || star.from <= today);
 }
 
-export function applyAnswer(typeStars, level, isCorrect, today) {
-  const stars = typeStars.map(star => ({ ...star }));
-  const star = stars[level];
-  if (!isDue(star, today)) return stars;
+// Mají všechna témata v dané obtížnosti aspoň tuto barvu?
+export function hasColorEverywhere(stars, typeIds, level, color) {
+  return typeIds.every(typeId => getTypeStars(stars, typeId)[level].color >= color);
+}
 
-  if (!isCorrect) {
-    star.streak = 0;
-    star.wrong = true;
-    if (star.color > 0) star.from = addDays(today, 1);
-    return stars;
+// Jediné místo, které říká, zda jde hvězda právě teď zvýšit.
+export function canRaise(stars, typeIds, typeId, level, today) {
+  const typeStars = getTypeStars(stars, typeId);
+  const star = typeStars[level];
+  return isUnlocked(typeStars, level) && isDue(star, today)
+    && hasColorEverywhere(stars, typeIds, level, star.color);
+}
+
+// Vrátí nové hvězdy tématu po dokončené lekci.
+export function applyLesson(stars, typeIds, typeId, level, hasMistake, today) {
+  const typeStars = getTypeStars(stars, typeId).map(star => ({ ...star }));
+  if (!canRaise(stars, typeIds, typeId, level, today)) return typeStars;
+
+  const star = typeStars[level];
+  if (star.color > 0 && hasMistake) {
+    star.from = addDays(today, 1);
+    return typeStars;
   }
-
-  star.streak++;
-  star.wrong = false;
-  if (star.streak < NEEDED_STREAK) return stars;
-
   raiseColor(star, today);
   if (star.color > 1) {
-    // Potvrzení těžší hvězdy potvrdí i lehčí, kterým uplynul odstup.
-    for (const easier of stars.slice(0, level)) {
-      if (isDue(easier, today)) raiseColor(easier, today);
+    // Potvrzení těžší hvězdy potvrdí i lehčí, které jde právě teď zvýšit.
+    for (let easier = 0; easier < level; easier++) {
+      if (canRaise(stars, typeIds, typeId, easier, today)) raiseColor(typeStars[easier], today);
     }
   }
-  return stars;
+  return typeStars;
 }
 
 function raiseColor(star, today) {
   star.color++;
-  star.streak = 0;
   star.from = star.color === GOLD ? null : addDays(today, WAIT_DAYS[star.color]);
 }
 
@@ -72,8 +76,8 @@ export function masterRank(typeStars) {
 }
 
 export function dayStreak(days, today) {
-  const isCounted = day => (days[day] ?? 0) >= MIN_TASKS_PER_DAY;
-  // Dnešek bez tréninku řadu ještě nepřeruší.
+  const isCounted = day => days[day] > 0;
+  // Dnešek bez lekce řadu ještě nepřeruší.
   let day = isCounted(today) ? today : addDays(today, -1);
   let count = 0;
   while (isCounted(day)) {

@@ -3,22 +3,26 @@ import { test } from 'node:test';
 import { createState, exportState, importState, loadState, saveState } from '../js/state.js';
 
 const STATE = {
-  version: 1,
+  version: 2,
   stars: {
     'neznamy-typ': [
-      { color: 2, streak: 1, from: '2027-02-28', wrong: false },
-      { color: 1, streak: 0, from: '2027-01-17', wrong: true },
-      { color: 0, streak: 2, from: null, wrong: false },
+      { color: 2, from: '2027-02-28' },
+      { color: 1, from: '2027-01-17' },
+      { color: 0, from: null },
     ],
   },
   days: { '2027-01-10': 5 },
+  seen: { 'neznamy-typ': [['{"a":1}', '{"a":2}'], ['{"b":[1,2]}'], []] },
 };
 
-function createStorage(text = null) {
+const STORAGE_KEY = 'prijimacky-trenink-2';
+const FIRST_VERSION_KEY = 'prijimacky-trenink';
+
+function createStorage(items = {}) {
   return {
-    text,
-    getItem() { return this.text; },
-    setItem(key, value) { this.text = value; },
+    items,
+    getItem(key) { return this.items[key] ?? null; },
+    setItem(key, value) { this.items[key] = value; },
   };
 }
 
@@ -40,11 +44,27 @@ test('uložení a načtení vrátí stejný stav', () => {
   assert.deepEqual(loadState(storage), STATE);
 });
 
+const firstVersion = {
+  'platný záznam': JSON.stringify({
+    version: 1, stars: { a: [0, 1, 2].map(() => ({ color: 1, streak: 0, from: null, wrong: false })) }, days: {},
+  }),
+  'poškozený záznam': '{"version": 1',
+};
+
+for (const [name, text] of Object.entries(firstVersion)) {
+  test(`${name} první verze se nečte ani nemění`, () => {
+    const storage = createStorage({ [FIRST_VERSION_KEY]: text });
+    assert.deepEqual(loadState(storage), createState());
+    saveState(storage, STATE);
+    assert.equal(storage.items[FIRST_VERSION_KEY], text);
+  });
+}
+
 const invalid = {
   'není JSON': '{"version": 1',
   'null': 'null',
   'pole': '[]',
-  'jiná verze': change(state => { state.version = 2; }),
+  'jiná verze': change(state => { state.version = 1; }),
   'chybí hvězdy': change(state => { delete state.stars; }),
   'hvězdy jako pole': change(state => { state.stars = []; }),
   'chybí dny': change(state => { delete state.days; }),
@@ -52,22 +72,24 @@ const invalid = {
   'hvězda null': change((state, stars) => { stars[0] = null; }),
   'barva 4': change((state, stars) => { stars[0].color = 4; }),
   'barva jako text': change((state, stars) => { stars[0].color = '1'; }),
-  'řada 3': change((state, stars) => { stars[0].streak = 3; }),
-  'záporná řada': change((state, stars) => { stars[0].streak = -1; }),
   'chybí datum': change((state, stars) => { delete stars[0].from; }),
   'neexistující datum': change((state, stars) => { stars[0].from = '2027-02-30'; }),
-  'wrong není boolean': change((state, stars) => { stars[0].wrong = 0; }),
   'neexistující den': change(state => { state.days = { '2027-13-01': 1 }; }),
   'den v jiném tvaru': change(state => { state.days = { '1. 1. 2027': 1 }; }),
-  'nula úloh': change(state => { state.days = { '2027-01-10': 0 }; }),
-  'necelý počet úloh': change(state => { state.days = { '2027-01-10': 1.5 }; }),
+  'nula lekcí': change(state => { state.days = { '2027-01-10': 0 }; }),
+  'necelý počet lekcí': change(state => { state.days = { '2027-01-10': 1.5 }; }),
+  'chybí historie úloh': change(state => { delete state.seen; }),
+  'historie úloh jako pole': change(state => { state.seen = []; }),
+  'historie dvou obtížností': change(state => { state.seen['neznamy-typ'].pop(); }),
+  'historie obtížnosti není pole': change(state => { state.seen['neznamy-typ'][1] = {}; }),
+  'úloha v historii není text': change(state => { state.seen['neznamy-typ'][0][1] = 2; }),
 };
 
 for (const [name, text] of Object.entries(invalid)) {
   test(`neplatný postup: ${name}`, () => {
     assert.throws(() => importState(text));
-    const storage = createStorage(text);
+    const storage = createStorage({ [STORAGE_KEY]: text });
     assert.throws(() => loadState(storage));
-    assert.equal(storage.text, text);
+    assert.deepEqual(storage.items, { [STORAGE_KEY]: text });
   });
 }

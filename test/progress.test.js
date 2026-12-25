@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  addDays, applyAnswer, createTypeStars, dayStreak, isDue, isUnlocked, masterRank, toDateKey,
+  addDays, applyLesson, canRaise, dayStreak, getTypeStars, isDue, isUnlocked, masterRank, toDateKey,
 } from '../js/progress.js';
 
 if (new Date(2027, 0, 1).getTimezoneOffset() !== -60 || new Date(2027, 6, 1).getTimezoneOffset() !== -120) {
@@ -10,90 +10,128 @@ if (new Date(2027, 0, 1).getTimezoneOffset() !== -60 || new Date(2027, 6, 1).get
 
 const TODAY = '2027-01-10';
 
-function star(color, from = null, streak = 0, wrong = false) {
-  return { color, streak, from, wrong };
+const TYPE_IDS = ['a', 'b'];
+
+function star(color, from = null) {
+  return { color, from };
 }
 
-function answerCorrectly(stars, level, today, count = 3) {
-  for (let i = 0; i < count; i++) stars = applyAnswer(stars, level, true, today);
-  return stars;
+// Lekce tématu a, druhé téma b má ve všech obtížnostech barvu otherColor.
+function finish(typeStars, level, hasMistake, today = TODAY, otherColor = 3) {
+  const stars = { a: typeStars, b: [star(otherColor), star(otherColor), star(otherColor)] };
+  return applyLesson(stars, TYPE_IDS, 'a', level, hasMistake, today);
 }
 
-test('třetí správná v řadě dá bronz a odstup 7 dní', () => {
-  const two = answerCorrectly(createTypeStars(), 0, TODAY, 2);
-  assert.deepEqual(two[0], star(0, null, 2));
-  assert.deepEqual(applyAnswer(two, 0, true, TODAY)[0], star(1, '2027-01-17'));
+test('první lekce dá bronz a odstup 7 dní, i s opravenou chybou', () => {
+  for (const hasMistake of [false, true]) {
+    assert.deepEqual(applyLesson({}, TYPE_IDS, 'a', 0, hasMistake, TODAY), [star(1, '2027-01-17'), star(0), star(0)]);
+  }
 });
 
-test('správné odpovědi nemusí padnout v jeden den', () => {
-  const two = answerCorrectly(createTypeStars(), 0, TODAY, 2);
-  assert.equal(applyAnswer(two, 0, true, '2027-01-12')[0].color, 1);
+test('bronz: čistá lekce dá stříbro a odstup 21 dní, chyba nechá barvu a pustí další pokus zítra', () => {
+  const stars = [star(1, TODAY), star(0), star(0)];
+  assert.deepEqual(finish(stars, 0, false, TODAY, 1)[0], star(2, '2027-01-31'));
+  const wrong = finish(stars, 0, true, TODAY, 1)[0];
+  assert.deepEqual(wrong, star(1, '2027-01-11'));
+  assert.equal(isDue(wrong, TODAY), false);
+  assert.equal(isDue(wrong, '2027-01-11'), true);
 });
 
-test('chyba před bronzem vynuluje řadu a dovolí pokračovat týž den', () => {
-  const two = answerCorrectly(createTypeStars(), 0, TODAY, 2);
-  const wrong = applyAnswer(two, 0, false, TODAY);
-  assert.deepEqual(wrong[0], star(0, null, 0, true));
-  assert.deepEqual(applyAnswer(wrong, 0, true, TODAY)[0], star(0, null, 1));
+test('stříbro: čistá lekce dá zlato, chyba nechá barvu a pustí další pokus zítra', () => {
+  const stars = [star(2, TODAY), star(0), star(0)];
+  assert.deepEqual(finish(stars, 0, false, TODAY, 2)[0], star(3));
+  assert.deepEqual(finish(stars, 0, true, TODAY, 2)[0], star(2, '2027-01-11'));
 });
 
 test('stříbro nejde 6. den, 7. ano', () => {
-  const bronze = answerCorrectly(createTypeStars(), 0, TODAY);
-  assert.deepEqual(answerCorrectly(bronze, 0, addDays(TODAY, 6)), bronze);
-  assert.deepEqual(answerCorrectly(bronze, 0, addDays(TODAY, 7))[0], star(2, addDays(TODAY, 28)));
+  const bronze = finish(getTypeStars({}, 'a'), 0, false);
+  assert.deepEqual(finish(bronze, 0, false, addDays(TODAY, 6)), bronze);
+  assert.deepEqual(finish(bronze, 0, false, addDays(TODAY, 7))[0], star(2, addDays(TODAY, 28)));
 });
 
 test('zlato nejde 20. den, 21. ano', () => {
-  const silver = [star(2, addDays(TODAY, 21)), star(0), star(0)];
-  assert.deepEqual(answerCorrectly(silver, 0, addDays(TODAY, 20)), silver);
-  assert.deepEqual(answerCorrectly(silver, 0, addDays(TODAY, 21))[0], star(3));
+  const silver = finish([star(1), star(0), star(0)], 0, false);
+  assert.deepEqual(finish(silver, 0, false, addDays(TODAY, 20)), silver);
+  assert.deepEqual(finish(silver, 0, false, addDays(TODAY, 21))[0], star(3));
 });
 
-test('chyba při potvrzování nevezme barvu a pustí další pokus až další den', () => {
-  const wrong = applyAnswer([star(1, TODAY, 2), star(0), star(0)], 0, false, TODAY);
-  assert.deepEqual(wrong[0], star(1, addDays(TODAY, 1), 0, true));
-  assert.equal(isDue(wrong[0], TODAY), false);
-  assert.equal(isDue(wrong[0], addDays(TODAY, 1)), true);
+test('neúplná obtížnost blokuje stříbro i zlato, bronz ne', () => {
+  for (const hasMistake of [false, true]) {
+    const bronze = [star(1, TODAY), star(0), star(0)];
+    assert.deepEqual(finish(bronze, 0, hasMistake, TODAY, 0), bronze);
+    const silver = [star(2, TODAY), star(0), star(0)];
+    assert.deepEqual(finish(silver, 0, hasMistake, TODAY, 1), silver);
+    assert.deepEqual(finish(bronze, 1, hasMistake, TODAY, 0)[1], star(1, '2027-01-17'));
+  }
 });
 
-test('odpověď před odstupem a u zlaté hvězdy nic nezmění', () => {
-  const stars = [star(3), star(1, addDays(TODAY, 1), 0, true), star(0)];
-  for (const level of [0, 1])
-    for (const isCorrect of [true, false])
-      assert.deepEqual(applyAnswer(stars, level, isCorrect, TODAY), stars);
+test('lekce před odstupem, u zlaté hvězdy a v zamčené obtížnosti nic nezmění', () => {
+  const cases = [
+    [[star(3), star(1, addDays(TODAY, 1)), star(0)], 0],
+    [[star(3), star(1, addDays(TODAY, 1)), star(0)], 1],
+    [[star(1, TODAY), star(0), star(0)], 2],
+  ];
+  for (const [stars, level] of cases)
+    for (const hasMistake of [false, true])
+      assert.deepEqual(finish(stars, level, hasMistake), stars);
 });
 
-test('potvrzení těžší hvězdy zvýší i lehčí s uplynulým odstupem', () => {
-  const stars = [star(2, TODAY, 1), star(1, TODAY), star(1, TODAY)];
-  assert.deepEqual(answerCorrectly(stars, 2, TODAY),
-    [star(3), star(2, addDays(TODAY, 21)), star(2, addDays(TODAY, 21))]);
+test('stříbro těžší hvězdy zvýší i lehčí, které jde zvýšit', () => {
+  const stars = [star(2, TODAY), star(1, TODAY), star(1, TODAY)];
+  assert.deepEqual(finish(stars, 2, false), [star(3), star(2, '2027-01-31'), star(2, '2027-01-31')]);
 });
 
-test('potvrzení těžší hvězdy nezvýší lehčí před odstupem ani zlatou', () => {
+test('zlato těžší hvězdy nezvýší lehčí před odstupem ani zlatou', () => {
   const stars = [star(3), star(1, addDays(TODAY, 1)), star(2, TODAY)];
-  assert.deepEqual(answerCorrectly(stars, 2, TODAY), [star(3), star(1, addDays(TODAY, 1)), star(3)]);
+  assert.deepEqual(finish(stars, 2, false), [star(3), star(1, addDays(TODAY, 1)), star(3)]);
+});
+
+test('potvrzení těžší hvězdy nezvýší lehčí při neúplné obtížnosti', () => {
+  const stars = {
+    a: [star(2, TODAY), star(1, TODAY), star(1, TODAY)],
+    b: [star(1, TODAY), star(1, TODAY), star(1, TODAY)],
+  };
+  assert.deepEqual(applyLesson(stars, TYPE_IDS, 'a', 2, false, TODAY),
+    [star(2, TODAY), star(2, '2027-01-31'), star(2, '2027-01-31')]);
+});
+
+test('lekce s chybou lehčí hvězdy nezvýší', () => {
+  const stars = [star(1, TODAY), star(1, TODAY), star(0)];
+  assert.deepEqual(finish(stars, 1, true), [star(1, TODAY), star(1, '2027-01-11'), star(0)]);
 });
 
 test('bronz těžší hvězdy lehčí nezmění', () => {
   const stars = [star(1, TODAY), star(0), star(0)];
-  assert.deepEqual(answerCorrectly(stars, 1, TODAY)[0], star(1, TODAY));
+  assert.deepEqual(finish(stars, 1, false)[0], star(1, TODAY));
 });
 
-test('potvrzení lehčí hvězdy těžší nezmění', () => {
+test('zvýšení lehčí hvězdy těžší nezmění', () => {
   const stars = [star(1, TODAY), star(1, TODAY), star(0)];
-  assert.deepEqual(answerCorrectly(stars, 0, TODAY)[1], star(1, TODAY));
+  assert.deepEqual(finish(stars, 0, false)[1], star(1, TODAY));
 });
 
 test('vstupní hvězdy se nemění', () => {
-  const stars = [star(1, TODAY, 2), star(1, TODAY, 2), star(0)];
+  const stars = { a: [star(1, TODAY), star(1, TODAY), star(0)], b: [star(1), star(1), star(0)] };
   const copy = structuredClone(stars);
-  applyAnswer(stars, 1, true, TODAY);
-  applyAnswer(stars, 1, false, TODAY);
+  applyLesson(stars, TYPE_IDS, 'a', 1, false, TODAY);
+  applyLesson(stars, TYPE_IDS, 'a', 1, true, TODAY);
   assert.deepEqual(stars, copy);
 });
 
+test('zvýšit jde jen odemčená nezlatá hvězda po odstupu v úplné obtížnosti', () => {
+  const stars = {
+    a: [star(1, TODAY), star(1, addDays(TODAY, 1)), star(0)],
+    b: [star(1, TODAY), star(0), star(0)],
+    c: [star(3), star(2, TODAY), star(0)],
+  };
+  const getRaisable = typeIds => typeIds.flatMap(typeId =>
+    [0, 1, 2].filter(level => canRaise(stars, typeIds, typeId, level, TODAY)).map(level => `${typeId}${level}`));
+  assert.deepEqual(getRaisable(['a', 'b', 'c']), ['a0', 'a2', 'b0', 'b1', 'c2']);
+  assert.deepEqual(getRaisable(['a', 'b', 'c', 'd']), ['a2', 'b1', 'c2', 'd0']);
+});
+
 test('bronz odemkne vyšší obtížnost', () => {
-  assert.deepEqual([0, 1, 2].map(level => isUnlocked(createTypeStars(), level)), [true, false, false]);
+  assert.deepEqual([0, 1, 2].map(level => isUnlocked(getTypeStars({}, 'a'), level)), [true, false, false]);
   assert.deepEqual([0, 1, 2].map(level => isUnlocked([star(1), star(0), star(0)], level)), [true, true, false]);
 });
 
@@ -123,15 +161,13 @@ test('řada přes konec měsíce a letní čas', () => {
   assert.equal(dayStreak({ '2027-03-27': 3, '2027-03-28': 3, '2027-03-29': 3 }, '2027-03-29'), 3);
 });
 
-test('vynechaný den řadu přeruší, dnešek bez tréninku ne', () => {
+test('vynechaný den řadu přeruší, dnešek bez lekce ne', () => {
   assert.equal(dayStreak({ '2027-01-07': 5, '2027-01-09': 5, '2027-01-10': 5 }, TODAY), 2);
   assert.equal(dayStreak({ '2027-01-08': 5, '2027-01-09': 5 }, TODAY), 2);
   assert.equal(dayStreak({ '2027-01-08': 5 }, TODAY), 0);
   assert.equal(dayStreak({}, TODAY), 0);
 });
 
-test('den se 2 úlohami se nepočítá, se 3 ano', () => {
-  assert.equal(dayStreak({ '2027-01-09': 3, '2027-01-10': 2 }, TODAY), 1);
-  assert.equal(dayStreak({ '2027-01-09': 3, '2027-01-10': 3 }, TODAY), 2);
-  assert.equal(dayStreak({ '2027-01-08': 3, '2027-01-09': 2, '2027-01-10': 3 }, TODAY), 1);
+test('na den stačí jedna lekce', () => {
+  assert.equal(dayStreak({ '2027-01-09': 1, '2027-01-10': 1 }, TODAY), 2);
 });

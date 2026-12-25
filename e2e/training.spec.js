@@ -1,39 +1,60 @@
 import { expect, test } from '@playwright/test';
-import { answer, backToOverview, openTask, openWithProgress, readProgress, star, usePracticeTypes } from './helpers.js';
+import { answer, backToOverview, completeLesson, openTask, openWithProgress, readProgress, star, usePracticeTypes } from './helpers.js';
 
 test.beforeEach(async ({ page }) => {
   await usePracticeTypes(page);
   await page.clock.install({ time: new Date('2027-01-10T16:00:00+01:00') });
 });
 
-test('první trénink vede k bronzové hvězdě a gratulaci', async ({ page }) => {
+test('první lekce s chybou vrátí chybnou úlohu a dá bronzovou hvězdu', async ({ page }) => {
   await page.goto('./');
   await expect(page.getByText('Řada: 0 dní')).toBeVisible();
   await expect(page.getByLabel('Lehká: zatím nezískaná')).toHaveCount(8);
-  await page.getByRole('button', { name: 'Dnešní trénink' }).click();
+  await page.getByRole('button', { name: 'Další lekce' }).click();
+  await expect(page.getByText('Splněno 0 ze 3 · zbývají 3 · zodpovězeno 0')).toBeVisible();
 
-  // Typy se losují: nejhůř přijdou dvě správné od každého z 8 typů a pak třetí.
-  const congratulation = page.getByText('Gratulace!');
-  let count = 0;
-  while (count < 17) {
-    await answer(page, true);
-    count++;
-    await expect(page.getByRole('heading', { name: 'Správně!' })).toBeVisible();
-    if (await congratulation.isVisible()) break;
-    await page.getByRole('button', { name: 'Další úloha' }).click();
+  const steps = [
+    [true, 'Splněno 1 ze 3 · zbývají 2 · zodpovězeno 1'],
+    [false, 'Splněno 1 ze 3 · zbývají 2 · zodpovězeno 2'],
+    [true, 'Splněno 2 ze 3 · zbývá 1 · zodpovězeno 3'],
+    [true, 'Splněno 3 ze 3 · zbývá 0 · zodpovězeno 4'],
+  ];
+  const texts = [];
+  for (const [i, [isCorrect, progress]] of steps.entries()) {
+    if (i > 0) await page.getByRole('button', { name: 'Další úloha' }).click();
+    texts.push(await page.getByText(/^Cvičná úloha/).textContent());
+    await answer(page, isCorrect);
+    await expect(page.getByText(/^Splněno/)).toHaveText(progress);
   }
-  await expect(congratulation).toBeVisible();
-  await expect(page.getByText(/^★ Cvičný typ \d, Lehká: bronzová hvězda$/)).toBeVisible();
+  expect(new Set(texts.slice(0, 3)).size).toBe(3);
+  expect(texts[3]).toBe(texts[1]);
 
+  await expect(page.getByRole('heading', { name: 'Lekce je splněná!' })).toBeVisible();
+  await expect(page.getByText('★ Cvičný typ 1, Lehká: bronzová hvězda')).toBeVisible();
   await backToOverview(page);
+  await expect(page.getByRole('button', { name: 'Cvičný typ 1' }).getByLabel('Lehká: bronzová')).toBeVisible();
   await expect(page.getByLabel('Lehká: bronzová')).toHaveCount(1);
   await expect(page.getByText('Řada: 1 den')).toBeVisible();
-  expect(JSON.parse(await readProgress(page)).days).toEqual({ '2027-01-10': count });
+  expect(JSON.parse(await readProgress(page)).days).toEqual({ '2027-01-10': 1 });
 });
 
-test('chyba ukáže výsledek a postup, vynuluje řadu a nechá barvu', async ({ page }) => {
+for (const isChosen of [false, true]) {
+  test(`po ${isChosen ? 'ručně vybrané lekci' : 'lekci z přehledu'} jedno klepnutí spustí další`, async ({ page }) => {
+    await page.goto('./');
+    if (isChosen) await openTask(page, 'Cvičný typ 1', 'Lehká');
+    else await page.getByRole('button', { name: 'Další lekce' }).click();
+    await completeLesson(page);
+
+    await page.getByRole('button', { name: 'Další lekce' }).click();
+    await expect(page.getByRole('heading', { name: 'Cvičný typ 2' })).toBeVisible();
+    await expect(page.getByText('Obtížnost: Lehká')).toBeVisible();
+    await expect(page.getByText('Splněno 0 ze 3 · zbývají 3 · zodpovězeno 0')).toBeVisible();
+  });
+}
+
+test('chyba ukáže výsledek a postup, opuštěná lekce hvězdu ani řadu nezmění', async ({ page }) => {
   await openWithProgress(page, {
-    version: 1, stars: { 'practice-8': [star(1, '2027-01-10', 2), star(0), star(0)] }, days: {},
+    version: 2, stars: { 'practice-8': [star(1, '2027-01-10'), star(0), star(0)] }, days: {}, seen: {},
   });
   await openTask(page, 'Cvičný typ 8', 'Lehká');
   const submit = page.getByRole('button', { name: 'Zkontrolovat' });
@@ -51,51 +72,13 @@ test('chyba ukáže výsledek a postup, vynuluje řadu a nechá barvu', async ({
   await expect(page.getByText('✓ Správně')).toHaveCount(1);
   await expect(page.getByText('✗ Chybně, správná odpověď: C) správná')).toBeVisible();
   await expect(page.getByText('Druhý krok postupu')).toBeVisible();
-  await expect(page.getByText('0 ze 3 správně v řadě.')).toBeVisible();
+  await expect(page.getByText('Splněno 0 ze 3 · zbývají 3 · zodpovězeno 1')).toBeVisible();
+  await expect(page.getByText('Úloha se na konci lekce vrátí.')).toBeVisible();
   await expect(submit).toHaveCount(0);
 
   await backToOverview(page);
   await expect(page.getByLabel('Lehká: bronzová')).toHaveCount(1);
   const saved = JSON.parse(await readProgress(page));
-  expect(saved.stars['practice-8'][0]).toEqual({ color: 1, streak: 0, from: '2027-01-11', wrong: true });
-  expect(saved.days).toEqual({ '2027-01-10': 1 });
-});
-
-test('po 15 minutách jde dokončit úlohu a pak přijde souhrn', async ({ page }) => {
-  await openWithProgress(page, {
-    version: 1, stars: { 'practice-1': [star(0, null, 2), star(0), star(0)] }, days: {},
-  });
-  await page.getByRole('button', { name: 'Dnešní trénink' }).click();
-  await answer(page, false);
-  await page.getByRole('button', { name: 'Další úloha' }).click();
-  await page.clock.fastForward('15:00');
-  await answer(page, false);
-  await expect(page.getByRole('button', { name: 'Další úloha' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Souhrn' }).click();
-
-  await expect(page.getByRole('heading', { name: 'Dnešní trénink je hotový' })).toBeVisible();
-  await expect(page.getByText('Vyřešené úlohy: 2, z toho správně: 0')).toBeVisible();
-  await backToOverview(page);
-  await expect(page.getByRole('button', { name: 'Dnešní trénink' })).toBeVisible();
-});
-
-test('souhrn ukáže získanou a nejbližší hvězdu', async ({ page }) => {
-  // Každý typ má dvě správné, první úloha tedy určitě dá bronz.
-  const stars = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map(number =>
-    [`practice-${number}`, [star(0, null, 2), star(0), star(0)]]));
-  await openWithProgress(page, { version: 1, stars, days: {} });
-  await page.getByRole('button', { name: 'Dnešní trénink' }).click();
-  await page.clock.fastForward('15:00');
-  await answer(page, true);
-  await page.getByRole('button', { name: 'Souhrn' }).click();
-  await expect(page.getByText('Vyřešené úlohy: 1, z toho správně: 1')).toBeVisible();
-  await expect(page.getByText(/^★ Cvičný typ \d, Lehká: bronzová hvězda$/)).toBeVisible();
-  await expect(page.getByText(/^Cvičný typ \d, Lehká: chybí 1 správná úloha$/)).toBeVisible();
-});
-
-test('nečitelný postup se ohlásí a nepřepíše', async ({ page }) => {
-  await openWithProgress(page, '{"version": 1');
-  await expect(page.getByRole('heading', { name: 'Uložený postup nejde přečíst' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Dnešní trénink' })).toHaveCount(0);
-  expect(await readProgress(page)).toBe('{"version": 1');
+  expect(saved.stars['practice-8'][0]).toEqual(star(1, '2027-01-10'));
+  expect(saved.days).toEqual({});
 });

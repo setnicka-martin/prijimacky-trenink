@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 
-const STORAGE_KEY = 'prijimacky-trenink';
+const STORAGE_KEY = 'prijimacky-trenink-2';
 
 export async function usePracticeTypes(page) {
   await page.route('**/js/tasks/index.js', route => route.fulfill({
@@ -24,8 +24,8 @@ export function readProgress(page) {
   return page.evaluate(key => localStorage.getItem(key), STORAGE_KEY);
 }
 
-export function star(color, from = null, streak = 0) {
-  return { color, streak, from, wrong: false };
+export function star(color, from = null) {
+  return { color, from };
 }
 
 // Odpoví na cvičnou úlohu, viz practice-types.js.
@@ -35,10 +35,11 @@ export async function answer(page, isCorrect) {
   await page.getByRole('button', { name: 'Zkontrolovat' }).click();
 }
 
-export async function answerCorrectly(page, count) {
-  for (let i = 0; i < count; i++) {
+// Odpoví na úlohy otevřené lekce a skončí na výsledku poslední z nich.
+export async function completeLesson(page, answers = [true, true, true]) {
+  for (const [i, isCorrect] of answers.entries()) {
     if (i > 0) await page.getByRole('button', { name: 'Další úloha' }).click();
-    await answer(page, true);
+    await answer(page, isCorrect);
   }
 }
 
@@ -49,4 +50,10 @@ export async function openTask(page, title, levelName) {
 
 export async function backToOverview(page) {
   await page.getByRole('button', { name: 'Zpět na přehled' }).click();
+}
+
+export async function chooseFile(page, file) {
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Načíst postup ze souboru' }).click();
+  await (await chooser).setFiles(file);
 }
