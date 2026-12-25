@@ -1,18 +1,43 @@
 import { add, divide, multiply, subtract } from './arithmetic.js';
-import { drawUntil, randomInt, shuffle } from './helpers.js';
+import { drawUntil, pick, plural, randomInt, shuffle } from './helpers.js';
 
 export const id = 'digit-counting';
 export const title = 'Počítání číslic';
 
+// Druhy zadání podle obtížnosti.
+const KINDS = [
+  {
+    ones: { draw: random => ({ digit: randomInt(random, 0, 9), last: 10 * randomInt(random, 3, 10) }), build: buildOnes },
+    written: { draw: random => ({ first: 1, last: randomInt(random, 11, 60) }), build: buildWritten },
+    digitSum: { draw: random => ({ sum: randomInt(random, 2, 17) }), build: buildDigitSum },
+  },
+  {
+    onesAndTens: {
+      draw: random => ({ digit: randomInt(random, 1, 9), last: drawUntil(() => randomInt(random, 50, 99), last => last % 10 !== 0) }),
+      build: buildOnesAndTens,
+    },
+    written: { draw: random => ({ first: randomInt(random, 10, 95), last: randomInt(random, 101, 150) }), build: buildWritten },
+    arrange: { draw: drawArrange, build: buildArrange },
+  },
+  {
+    all: { draw: drawAll, build: buildAll },
+    pages: { draw: random => ({ pages: randomInt(random, 101, 369) }), build: buildPages },
+    containing: { draw: random => ({ digit: randomInt(random, 2, 9), last: 10 * randomInt(random, 10, 19) }), build: buildContaining },
+  },
+];
+
 export function drawParameters(level, random) {
-  if (level === 0) return { digit: randomInt(random, 0, 9), last: 10 * randomInt(random, 3, 10) };
-  if (level === 2) return drawAll(random);
-  const digit = randomInt(random, 1, 9);
-  return { digit, last: drawUntil(() => randomInt(random, 50, 99), last => last % 10 !== 0) };
+  const kind = pick(random, Object.keys(KINDS[level]));
+  return { kind, ...KINDS[level][kind].draw(random) };
 }
 
-export function build(level, parameters) {
-  return [buildOnes, buildOnesAndTens, buildAll][level](parameters);
+export function build(level, { kind, ...parameters }) {
+  return KINDS[level][kind].build(parameters);
+}
+
+function drawArrange(random) {
+  const digits = shuffle(random, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 3).sort((a, b) => a - b);
+  return { digits, canRepeat: random() < 0.5 };
 }
 
 function drawAll(random) {
@@ -72,6 +97,95 @@ function buildAll({ digit, last, wrong }) {
       answer: formatTimes(total),
     }],
     solution,
+  };
+}
+
+// Kolik číslic má zápis všech čísel od first do last, zvlášť podle počtu číslic v čísle.
+function buildWritten({ first, last }) {
+  const groups = [[1, 9, 'Jednociferná'], [10, 99, 'Dvojciferná'], [100, 999, 'Trojciferná']]
+    .map(([from, to, name], i) => ({ from: Math.max(from, first), to: Math.min(to, last), name, digits: i + 1 }))
+    .filter(({ from, to }) => from <= to)
+    .map(group => {
+      const count = add(subtract(group.to, group.from), 1);
+      return { ...group, count, written: multiply(count, group.digits) };
+    });
+  const answer = groups.map(group => group.written).reduce(add);
+  return {
+    text: `Napíšeme všechna čísla od ${first} do ${last}.`,
+    questions: [{ label: 'Kolik číslic přitom napíšeme?', answer }],
+    solution: [
+      ...groups.map(({ from, to, name, digits, count, written }) =>
+        `${name} čísla od ${from} do ${to}: je jich ${to} − ${from} + 1 = ${count}, číslic ${count} · ${digits} = ${written}.`),
+      `Dohromady: ${groups.map(group => group.written).join(' + ')} = ${answer}.`,
+    ],
+  };
+}
+
+function buildDigitSum({ sum }) {
+  const numbers = listTwoDigitNumbers((tens, ones) => tens + ones === sum);
+  return {
+    text: `Hledáme dvojciferná čísla, která mají součet číslic ${sum}.`,
+    questions: [
+      { label: 'Kolik jich je?', answer: numbers.length },
+      { label: 'Které z nich je největší?', answer: numbers.at(-1) },
+    ],
+    solution: [
+      `Zkoušíme postupně číslice na místě desítek: ${numbers.join(', ')}.`,
+      `Počet čísel: ${numbers.length}. Největší je ${numbers.at(-1)}.`,
+    ],
+  };
+}
+
+function buildArrange({ digits, canRepeat }) {
+  const numbers = listTwoDigitNumbers((tens, ones) =>
+    digits.includes(tens) && digits.includes(ones) && (canRepeat || tens !== ones));
+  return {
+    text: `Z číslic ${digits.join(', ')} skládáme dvojciferná čísla. ` +
+      `Číslice se v čísle ${canRepeat ? 'smí' : 'nesmí'} opakovat.`,
+    questions: [
+      { label: 'Kolik různých čísel jde složit?', answer: numbers.length },
+      { label: 'O kolik je největší z nich větší než nejmenší?', answer: subtract(numbers.at(-1), numbers[0]) },
+    ],
+    solution: [
+      ...(digits.includes(0) ? ['Číslice 0 nesmí být na místě desítek, číslo by nebylo dvojciferné.'] : []),
+      `Vypíšeme je podle číslice na místě desítek: ${numbers.join(', ')}. Je jich ${numbers.length}.`,
+      `Největší bez nejmenšího: ${numbers.at(-1)} − ${numbers[0]} = ${subtract(numbers.at(-1), numbers[0])}.`,
+    ],
+  };
+}
+
+function listTwoDigitNumbers(isWanted) {
+  return Array.from({ length: 90 }, (_, i) => i + 10).filter(number => isWanted(Math.floor(number / 10), number % 10));
+}
+
+function buildPages({ pages }) {
+  const threeDigit = subtract(pages, 99);
+  const rest = multiply(threeDigit, 3);
+  const total = add(189, rest);
+  return {
+    text: `Strany knihy jsou očíslované od 1. Na jejich očíslování bylo potřeba ${total} číslic.`,
+    questions: [{ label: 'Kolik stran má kniha?', answer: pages }],
+    solution: [
+      'Strany 1 až 9: 9 číslic. Strany 10 až 99: 90 · 2 = 180 číslic. Dohromady 9 + 180 = 189.',
+      `Na trojciferná čísla zbývá ${total} − 189 = ${rest} číslic, to je ${rest} : 3 = ${threeDigit} ${plural(threeDigit, 'strana', 'strany', 'stran')}.`,
+      `Celkem: 99 + ${threeDigit} = ${pages} stran.`,
+    ],
+  };
+}
+
+function buildContaining({ digit, last }) {
+  const { ones, tens, total } = countAll(digit, last);
+  const both = [multiply(11, digit), add(100, multiply(11, digit))].filter(number => number <= last);
+  const answer = subtract(total, both.length);
+  return {
+    text: `Napíšeme všechna čísla od 1 do ${last}.`,
+    questions: [{ label: `Kolik z nich obsahuje číslici ${digit} aspoň jednou?`, answer }],
+    solution: [
+      `Jednotky: čísla ${listNumbers(digit, 10, ones)}, celkem ${ones}.`,
+      `Desítky: ${describeTens(digit, last, tens)}.`,
+      `${both.length > 1 ? 'Čísla' : 'Číslo'} ${both.join(' a ')} ${both.length > 1 ? 'jsou' : 'je'} v obou skupinách, ` +
+        `počítáme ${both.length > 1 ? 'je' : 'ho'} jen jednou: ${ones} + ${tens} − ${both.length} = ${answer}.`,
+    ],
   };
 }
 

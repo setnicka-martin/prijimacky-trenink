@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { addSeen, answerLesson, chooseNext, createLesson, describeLesson, drawParameters } from '../js/lesson.js';
 import { WAIT_DAYS, addDays, applyLesson, canRaise } from '../js/progress.js';
+import { randomInt } from '../js/tasks/helpers.js';
 import { taskTypes } from '../js/tasks/index.js';
 import { createRandom } from './random.js';
 
@@ -98,8 +99,8 @@ test('když nejnižší barva čeká na odstup, další lekce nezvýší vyšš�
   }
 });
 
-test('lehká posloupnost obrazců: v každých 5 po sobě jdoucích úlohách je všech 5 různých', () => {
-  const type = taskTypes.find(({ id }) => id === 'figure-sequence');
+test('téma s 5 úlohami: v každých 5 po sobě jdoucích úlohách je všech 5 různých', () => {
+  const type = { drawParameters: (level, random) => ({ number: randomInt(random, 1, 5) }) };
   const random = createRandom(1);
   const keys = [];
   let seen = [];
