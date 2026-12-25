@@ -2,7 +2,7 @@
 import {
   NEEDED_STREAK, applyAnswer, createTypeStars, dayStreak, isDue, isUnlocked, masterRank, toDateKey,
 } from './progress.js';
-import { loadState, saveState } from './state.js';
+import { exportState, importState, loadState, saveState } from './state.js';
 import { formatNumber, plural } from './tasks/helpers.js';
 import { taskTypes } from './tasks/index.js';
 import { TRAINING_MINUTES, chooseNext } from './training.js';
@@ -16,11 +16,13 @@ const MASTER_NAMES = ['', 'Mistr', 'Stříbrný mistr', 'Zlatý mistr'];
 const CALCULATION = /(\(?\d[\d\u00a0]*\)?(?: [+−·:=] \(?\d[\d\u00a0]*\)?)+(?: =$)?\S*)/;
 
 const main = document.querySelector('main');
-let state;
+// Zůstane prázdný, když uložený postup nejde přečíst.
+let state = null;
 // Probíhající Dnešní trénink, ve volném výběru null.
 let training = null;
 
 start();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
 
 function start() {
   try {
@@ -37,7 +39,8 @@ function start() {
 function showLoadError() {
   show('error',
     element('h1', {}, 'Uložený postup nejde přečíst'),
-    element('p', {}, 'Postup v tomto zařízení je poškozený. Aplikace ho nechala beze změny.'));
+    element('p', {}, 'Postup v tomto zařízení je poškozený. Aplikace ho nechala beze změny.'),
+    ...createImport());
 }
 
 function showOverview() {
@@ -48,7 +51,9 @@ function showOverview() {
     element('h1', {}, 'Trénink na přijímačky'),
     element('p', {}, `Řada: ${streak} ${plural(streak, 'den', 'dny', 'dní')}`),
     button('Dnešní trénink', startTraining, 'primary'),
-    element('div', { className: 'cards' }, ...taskTypes.map(type => createCard(type, today))));
+    element('div', { className: 'cards' }, ...taskTypes.map(type => createCard(type, today))),
+    button('Uložit postup do souboru', downloadProgress),
+    ...createImport());
 }
 
 function createCard(type, today) {
@@ -279,6 +284,53 @@ function findClosestStar() {
 function describeMissing({ streak }) {
   const missing = NEEDED_STREAK - streak;
   return `chybí ${missing} ${plural(missing, 'správná úloha', 'správné úlohy', 'správných úloh')}`;
+}
+
+// ---------- Přenos postupu ----------
+
+function downloadProgress() {
+  const url = URL.createObjectURL(new Blob([exportState(state)], { type: 'application/json' }));
+  element('a', { href: url, download: `prijimacky-postup-${getToday()}.json` }).click();
+  // Stahování se spouští až po kliknutí, adresa proto musí chvíli platit.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+function createImport() {
+  const input = element('input', { type: 'file', accept: '.json,application/json', hidden: true });
+  const message = element('p', { className: 'bad', role: 'alert' });
+  input.addEventListener('change', async () => {
+    try {
+      showImport(importState(await input.files[0].text()));
+    } catch {
+      message.textContent = 'Soubor neobsahuje platný postup, nic se nezměnilo.';
+      // Jinak by nešlo vybrat znovu stejný soubor.
+      input.value = '';
+    }
+  });
+  return [button('Načíst postup ze souboru', () => input.click()), input, message];
+}
+
+function showImport(imported) {
+  show('import',
+    element('h1', {}, 'Nahradit postup v tomto zařízení?'),
+    element('div', { className: 'panel' }, element('h2', {}, 'V souboru'), ...describeState(imported)),
+    element('div', { className: 'panel' }, element('h2', {}, 'V tomto zařízení'), ...describeState(state)),
+    button('Nahradit postup', () => {
+      state = imported;
+      saveState(localStorage, state);
+      showOverview();
+    }, 'primary'),
+    button('Zrušit', state ? showOverview : showLoadError));
+}
+
+function describeState(described) {
+  if (!described) return [element('p', {}, 'Postup nejde přečíst.')];
+  const count = Object.values(described.stars).flat().filter(star => star.color > 0).length;
+  const lastDay = Object.keys(described.days).sort().at(-1);
+  return [
+    element('p', {}, `${count} ${plural(count, 'hvězda', 'hvězdy', 'hvězd')}`),
+    element('p', {}, `Poslední trénink: ${lastDay ? formatDate(lastDay) : 'zatím žádný'}`),
+  ];
 }
 
 // ---------- Pomocné funkce ----------
