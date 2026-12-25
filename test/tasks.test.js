@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { taskTypes } from '../js/tasks/index.js';
+import { createRandom } from './random.js';
+
+test('typy mají jedinečné id a název', () => {
+  assert.equal(new Set(taskTypes.map(type => type.id)).size, taskTypes.length);
+  for (const type of taskTypes) assert.ok(type.title);
+});
+
+for (const type of taskTypes) {
+  for (const level of [0, 1, 2]) {
+    test(`${type.id}, obtížnost ${level}: 1000 náhodných úloh`, () => {
+      const random = createRandom(377);
+      for (let i = 0; i < 1000; i++) checkTask(type.build(level, type.drawParameters(level, random)));
+    });
+  }
+}
+
+function checkTask(task) {
+  checkText(task.text);
+  assert.ok(task.solution.length > 0);
+  task.solution.forEach(checkText);
+  assert.ok(task.questions.length > 0);
+  for (const { label, choices, answer } of task.questions) {
+    checkText(label);
+    if (choices) {
+      choices.forEach(checkText);
+      assert.equal(new Set(choices).size, choices.length);
+      assert.ok(choices.includes(answer));
+    } else {
+      assert.ok(Number.isInteger(answer) && answer >= 0 && answer <= 1_000_000, `odpověď ${answer}`);
+    }
+  }
+}
+
+function checkText(text) {
+  assert.equal(typeof text, 'string');
+  assert.ok(text.trim());
+  assert.doesNotMatch(text, /undefined|NaN|null|\[object/);
+  for (const [found, count, word] of text.matchAll(/(\d+) (minut\p{L}*)/gu)) {
+    assert.equal(word, { 1: 'minutu', 2: 'minuty', 3: 'minuty', 4: 'minuty' }[count] ?? 'minut', `${found}: ${text}`);
+  }
+}
