@@ -50,25 +50,3 @@ test('export, smazání postupu a import vrátí stejný stav', async ({ page },
   await expect(page.getByLabel('Lehká: stříbrná')).toHaveCount(1);
   expect(JSON.parse(await readProgress(page))).toEqual(STATE);
 });
-
-test('poškozený soubor postup nezmění', async ({ page }) => {
-  await openWithProgress(page, STATE);
-  await chooseFile(page, { name: 'postup.json', mimeType: 'application/json', buffer: Buffer.from('{"version": 2}') });
-  await expect(page.getByRole('alert')).toHaveText('Soubor neobsahuje platný postup, nic se nezměnilo.');
-  expect(JSON.parse(await readProgress(page))).toEqual(STATE);
-});
-
-test('nečitelný postup v zařízení jde nahradit ze souboru', async ({ page }) => {
-  await openWithProgress(page, 'poškozeno');
-  const file = { name: 'postup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(STATE)) };
-  await chooseFile(page, file);
-  await expect(page.getByText('Postup nejde přečíst.')).toBeVisible();
-  await page.getByRole('button', { name: 'Zrušit' }).click();
-  await expect(page.getByRole('heading', { name: 'Uložený postup nejde přečíst' })).toBeVisible();
-  expect(await readProgress(page)).toBe('poškozeno');
-
-  await chooseFile(page, file);
-  await page.getByRole('button', { name: 'Nahradit postup' }).click();
-  await expect(page.getByRole('button', { name: 'Další lekce' })).toBeVisible();
-  expect(JSON.parse(await readProgress(page))).toEqual(STATE);
-});

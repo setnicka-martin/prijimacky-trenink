@@ -4,7 +4,8 @@ const PORT = 4173;
 const URL = `http://127.0.0.1:${PORT}/prijimacky-trenink/`;
 
 export default defineConfig({
-  testDir: 'e2e',
+  testDir: '.',
+  testMatch: '**/*.spec.js',
   fullyParallel: true,
   retries: 0,
   forbidOnly: Boolean(process.env.CI),

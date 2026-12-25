@@ -10,6 +10,9 @@ test('první lekce s chybou vrátí chybnou úlohu a dá bronzovou hvězdu', asy
   await page.goto('./');
   await expect(page.getByText('Řada: 0 dní')).toBeVisible();
   await expect(page.getByLabel('Lehká: zatím nezískaná')).toHaveCount(8);
+  const overflow = await page.evaluate(() =>
+    document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow, 'přehled se nesmí posouvat vodorovně').toBeLessThanOrEqual(0);
   await page.getByRole('button', { name: 'Další lekce' }).click();
   await expect(page.getByText('Splněno 0 ze 3 · zbývají 3 · zodpovězeno 0')).toBeVisible();
 

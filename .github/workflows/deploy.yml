@@ -17,10 +17,10 @@ jobs:
         with:
           node-version: lts/*
       - run: npm ci
-      - run: node --test
+      - run: npm test
         env:
           TZ: Europe/Prague
-      - run: npx playwright test
+      - run: npm run e2e
 
   deploy:
     needs: test
