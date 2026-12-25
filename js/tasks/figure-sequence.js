@@ -59,32 +59,39 @@ const GROWTH = {
 };
 
 export function drawParameters(level, random) {
-  if (level === 2) {
-    const pattern = pick(random, Object.keys(GROWTH));
-    return {
-      pattern,
-      figure: randomInt(random, 5, 9),
-      neighbor: randomInt(random, 6, 15),
-      difference: GROWTH[pattern].getDifference(randomInt(random, 20, 99)),
-    };
-  }
+  if (level === 2) return drawGrowth(random);
   const pattern = pick(random, Object.keys(PATTERNS));
   return level === 0 ? { pattern } : { pattern, figure: randomInt(random, 10, 30) };
 }
 
 export function build(level, parameters) {
-  const { pattern, figure = 4 } = parameters;
+  return level === 2 ? buildGrowth(parameters) : buildCount(parameters);
+}
+
+function drawGrowth(random) {
+  const pattern = pick(random, Object.keys(GROWTH));
+  return {
+    pattern,
+    figure: randomInt(random, 5, 9),
+    neighbor: randomInt(random, 6, 15),
+    difference: GROWTH[pattern].getDifference(randomInt(random, 20, 99)),
+  };
+}
+
+function buildCount({ pattern, figure = 4 }) {
   const { count, explain } = PATTERNS[pattern];
   const answer = count(figure);
-  const task = {
+  return {
     text: 'Obrazce z puntíků se zvětšují pořád podle stejného pravidla. Na obrázku jsou první tři.',
     picture: drawFigures(PATTERNS[pattern]),
     questions: [{ label: `Kolik puntíků má ${figure}. obrazec?`, answer }],
     solution: [`${figure}. obrazec: ${explain(figure, answer)}.`],
   };
-  if (level < 2) return task;
+}
 
-  const { neighbor, difference } = parameters;
+function buildGrowth({ pattern, figure, neighbor, difference }) {
+  const { count, explain } = PATTERNS[pattern];
+  const answer = count(figure);
   const growth = GROWTH[pattern];
   const next = add(neighbor, 1);
   const [smaller, larger] = [count(neighbor), count(next)];
@@ -95,14 +102,15 @@ export function build(level, parameters) {
     return `${n}. obrazec o ${added}`;
   });
   return {
-    ...task,
+    text: 'Obrazce z puntíků se zvětšují pořád podle stejného pravidla. Na obrázku jsou první tři.',
+    picture: drawFigures(PATTERNS[pattern]),
     questions: [
-      ...task.questions,
+      { label: `Kolik puntíků má ${figure}. obrazec?`, answer },
       { label: `O kolik puntíků se liší ${neighbor}. a ${next}. obrazec?`, answer: neighborDifference },
       { label: `V kolikátém obrazci je o ${difference} ${plural(difference, 'puntík', 'puntíky', 'puntíků')} více než v předchozím?`, answer: found },
     ],
     solution: [
-      ...task.solution,
+      `${figure}. obrazec: ${explain(figure, answer)}.`,
       `${next}. obrazec má ${larger} a ${neighbor}. obrazec ${smaller} puntíků: ${larger} − ${smaller} = ${neighborDifference}.`,
       `Proti předchozímu přibývá: ${examples.join(', ')}. Každý obrazec tedy přidá ${growth.rule}.`,
       `Hledaný obrazec: ${growth.explain(difference, found)}.`,
@@ -129,6 +137,10 @@ function drawFigures({ getDots }) {
   const content = figures.map(({ dots, left: x0, size, height: own, n }) =>
     dots.map(([x, y]) => `<circle cx="${x0 + x + 0.5}" cy="${height - own + y + 0.5}" r="0.38" fill="#2f4bb8"/>`).join('') +
     `<text x="${x0 + size / 2}" y="${height + 1}" text-anchor="middle">${n}.</text>`);
+  return createPicture(width, height, content);
+}
+
+function createPicture(width, height, content) {
   return `<svg role="img" aria-label="První tři obrazce" width="${width * 26}" height="${(height + 1.4) * 26}" ` +
     `viewBox="0 0 ${width} ${height + 1.4}" font-size="0.8" fill="#1d2440">${content.join('')}</svg>`;
 }

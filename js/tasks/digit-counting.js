@@ -6,19 +6,23 @@ export const title = 'Počítání číslic';
 
 export function drawParameters(level, random) {
   if (level === 0) return { digit: randomInt(random, 0, 9), last: 10 * randomInt(random, 3, 10) };
+  if (level === 2) return drawAll(random);
   const digit = randomInt(random, 1, 9);
-  if (level === 1) return { digit, last: drawUntil(() => randomInt(random, 50, 99), last => last % 10 !== 0) };
+  return { digit, last: drawUntil(() => randomInt(random, 50, 99), last => last % 10 !== 0) };
+}
 
+export function build(level, parameters) {
+  return [buildOnes, buildOnesAndTens, buildAll][level](parameters);
+}
+
+function drawAll(random) {
+  const digit = randomInt(random, 1, 9);
   const last = 10 * randomInt(random, 10, 19);
   const { ones, tens, total } = countAll(digit, last);
   // Typické chyby: zapomenuté desítky nebo jednotky, vynechané či přidané číslo.
   const mistakes = [ones, ones + 1, tens, total - 1, total + 1, total - 10, total + 10];
   const wrong = [...new Set(mistakes)].filter(count => count > 0 && count !== total);
   return { digit, last, wrong: shuffle(random, wrong).slice(0, 4) };
-}
-
-export function build(level, parameters) {
-  return [buildOnes, buildOnesAndTens, buildAll][level](parameters);
 }
 
 function buildOnes({ digit, last }) {
