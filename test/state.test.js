@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  createState, exportState, importState, loadModuleId, loadState, saveModuleId, saveState,
+  createState, exportState, getMoney, importState, loadModuleId, loadState, saveModuleId, saveState,
 } from '../js/state.js';
 
 const STATE = {
@@ -55,6 +55,26 @@ test('export a import zachová přeskočení a rozdělané lekce', () => {
   assert.deepEqual(importState(exportState(state), 'exams'), state);
 });
 
+const WARDROBE = { figure: 'girl', hairColor: 'red', owned: ['cap', 'jeans'], worn: { head: 'cap' } };
+
+test('export a import zachová mince a šatník', () => {
+  const state = { ...structuredClone(STATE), money: 130, wardrobe: WARDROBE };
+  assert.deepEqual(importState(exportState(state), 'exams'), state);
+  assert.equal(getMoney(state), 130);
+});
+
+test('postup bez mincí a šatníku projde a má 0 mincí', () => {
+  const state = importState(JSON.stringify(STATE), 'exams');
+  assert.equal('money' in state, false);
+  assert.equal('wardrobe' in state, false);
+  assert.equal(getMoney(state), 0);
+});
+
+test('neznámá věc v šatníku projde', () => {
+  const state = { ...structuredClone(STATE), wardrobe: { ...WARDROBE, owned: ['neznama-vec'], worn: { neznamy: 'neznama-vec' } } };
+  assert.deepEqual(importState(exportState(state), 'exams'), state);
+});
+
 test('uložení a načtení vrátí stejný stav', () => {
   const storage = createStorage();
   assert.deepEqual(loadState(storage, 'exams'), createState('exams'));
@@ -103,6 +123,15 @@ const invalid = {
   'úloha v historii není text': change(state => { state.seen['neznamy-typ'][0][1] = 2; }),
   'přeskočení není datum': change((state, stars) => { stars[0].skipped = true; }),
   'rozdělané lekce nejsou pole': change(state => { state.lessons = {}; }),
+  'záporné mince': change(state => { state.money = -1; }),
+  'necelé mince': change(state => { state.money = 1.5; }),
+  'mince jako text': change(state => { state.money = '10'; }),
+  ...Object.fromEntries(Object.entries({
+    'cizí postava': { figure: 'cat' },
+    'cizí barva vlasů': { hairColor: 'green' },
+    'chybí koupené věci': { owned: undefined },
+    'oblečené věci jako pole': { worn: ['cap'] },
+  }).map(([name, edit]) => [`šatník: ${name}`, change(state => { state.wardrobe = { ...WARDROBE, ...edit }; })])),
   ...Object.fromEntries(Object.entries({
     'bez tématu': { typeId: undefined },
     'obtížnost 3': { level: 3 },

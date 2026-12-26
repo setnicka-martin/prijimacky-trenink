@@ -4,15 +4,19 @@ import {
   hasFailedRepair, removeUnfinished,
 } from './lesson.js';
 import {
-  applyLesson, canRaise, dayStreak, getTypeStars, hasColorEverywhere, isDue, isUnlocked, masterRank, skipLesson, toDateKey,
+  LESSON_MONEY, applyLesson, canRaise, dayStreak, getStarMoney, getTypeStars, hasColorEverywhere, isDue, isUnlocked, masterRank, skipLesson,
+  toDateKey,
 } from './progress.js';
 import { modules } from './modules.js';
-import { exportState, getSchedule, importState, loadModuleId, loadState, saveModuleId, saveState } from './state.js';
+import { exportState, getMoney, getSchedule, importState, loadModuleId, loadState, saveModuleId, saveState } from './state.js';
 import { parseSchedule } from './schedule.js';
 import { formatNumber, plural } from './tasks/helpers.js';
+import { COIN, FIGURES, HAIR_COLORS, KINDS, drawFigure, drawItem, items } from './wardrobe.js';
 
 const COLOR_NAMES = ['zatím nezískaná', 'bronzová', 'stříbrná', 'zlatá'];
 const NEXT_COLOR_NAMES = ['bronz', 'stříbro', 'zlato'];
+const FIGURE_NAMES = { girl: 'Holka', boy: 'Kluk' };
+const HAIR_NAMES = { blond: 'blond', brown: 'hnědé', black: 'černé', red: 'zrzavé' };
 const MASTER_NAMES = ['', 'Mistr', 'Stříbrný mistr', 'Zlatý mistr'];
 
 // Výpočet v textu úlohy, např. „2 · (5 + 3) = 16“, i s příponou nebo tečkou hned za ním.
@@ -114,11 +118,130 @@ function showOverview() {
     button('Další lekce', startNextLesson, 'primary'),
     ...(chooseNext(state.stars, typeIds, today, Math.random) ? []
       : [element('p', {}, 'Další lekce bude zítra. Přeskočenou jde spustit výběrem tématu.')]),
+    createWardrobeButton(),
     ...createRepetition(today),
     element('div', { className: 'cards' }, ...taskTypes.map(createCard)),
     button('Uložit postup do souboru', downloadProgress),
     ...createImport(),
     button('Nastavení', showSettings));
+}
+
+function createWardrobeButton() {
+  const node = button('Šatník ', () => showWardrobe());
+  node.append(createMoney(getMoney(state)));
+  return node;
+}
+
+// selected = nekoupená věc vybraná ke koupi, postava ji na sobě nemá.
+function showWardrobe(kind = KINDS[0], selected = null) {
+  if (!readState()) return;
+  const { wardrobe } = state;
+  if (!wardrobe) {
+    showFigureChoice();
+    return;
+  }
+  // Překreslení po klepnutí nesmí posunout stránku ani ztratit místo při ovládání klávesnicí.
+  const top = main.className === 'wardrobe' ? window.scrollY : 0;
+  const focusedId = document.activeElement.id;
+  show('wardrobe',
+    backButton(),
+    element('div', { className: 'stage' },
+      createPicture(drawFigure(wardrobe)),
+      element('div', {},
+        element('h1', {}, 'Šatník'),
+        element('p', { className: 'balance' }, createMoney(getMoney(state))),
+        ...(selected ? createOffer(selected) : []))),
+    element('div', { className: 'kinds' }, ...KINDS.map(item => {
+      const node = button(item.title, () => showWardrobe(item));
+      node.id = `kind-${item.id}`;
+      node.ariaPressed = String(item === kind);
+      return node;
+    })),
+    element('div', { className: 'items' },
+      ...items.filter(item => item.kind === kind.id).map(item => createItem(item, kind, selected))),
+    button('Změnit postavu', showFigureChoice));
+  window.scrollTo(0, top);
+  document.getElementById(focusedId)?.focus({ preventScroll: true });
+}
+
+function createItem(item, kind, selected) {
+  const { owned, worn } = state.wardrobe;
+  const isOwned = owned.includes(item.id);
+  const isActive = isOwned ? worn[item.kind] === item.id : item === selected;
+  const node = button('', () => {
+    if (isOwned) wear(item, !isActive);
+    showWardrobe(kind, isOwned || isActive ? null : item);
+  });
+  node.id = `item-${item.id}`;
+  node.ariaPressed = String(isActive);
+  node.append(
+    createPicture(drawItem(item)),
+    element('span', { className: 'name' }, item.title),
+    isOwned ? element('span', { className: 'note' }, isActive ? 'Sundat' : 'Obléknout') : createMoney(item.price));
+  return node;
+}
+
+function createOffer(item) {
+  const missing = item.price - getMoney(state);
+  const node = button(missing > 0 ? 'Chybí ti ' : 'Koupit ', () => buy(item), 'primary');
+  node.append(createMoney(missing > 0 ? missing : item.price));
+  node.disabled = missing > 0;
+  return [element('p', { className: 'name' }, item.title), node];
+}
+
+function wear(item, isOn) {
+  // Jiné okno mohlo načíst postup bez této věci.
+  if (!loadCurrentState() || !state.wardrobe?.owned.includes(item.id)) return;
+  if (isOn) state.wardrobe.worn[item.kind] = item.id;
+  else delete state.wardrobe.worn[item.kind];
+  saveState(localStorage, state);
+}
+
+function buy(item) {
+  if (!readState()) return;
+  const { wardrobe } = state;
+  const isBought = wardrobe && !wardrobe.owned.includes(item.id) && getMoney(state) >= item.price;
+  if (isBought) {
+    state.money = getMoney(state) - item.price;
+    wardrobe.owned.push(item.id);
+    wardrobe.worn[item.kind] = item.id;
+    saveState(localStorage, state);
+  }
+  // Když mince mezitím utratilo jiné okno, věc zůstane jen vybraná.
+  showWardrobe(KINDS.find(({ id }) => id === item.kind), wardrobe?.owned.includes(item.id) ? null : item);
+}
+
+function showFigureChoice() {
+  show('figures',
+    backButton(),
+    element('h1', {}, 'Vyber si postavu'),
+    element('div', { className: 'items' }, ...Object.keys(HAIR_COLORS).flatMap(hairColor => Object.keys(FIGURES).map(figure => {
+      const node = button('', () => {
+        if (!readState()) return;
+        state.wardrobe = { owned: [], worn: {}, ...state.wardrobe, figure, hairColor };
+        saveState(localStorage, state);
+        showWardrobe();
+      });
+      node.append(createPicture(drawFigure({ figure, hairColor, worn: {} })));
+      node.ariaLabel = `${FIGURE_NAMES[figure]}, ${HAIR_NAMES[hairColor]} vlasy`;
+      return node;
+    }))));
+}
+
+// Obrázek je vlastní SVG aplikace, ne cizí vstup.
+function createPicture(svg) {
+  const node = element('span', {});
+  node.innerHTML = svg;
+  return node;
+}
+
+// Počet s obrázkem mince, čtečka ho přečte slovy.
+function createMoney(count, sign = '') {
+  const text = `${sign}${formatNumber(count)}`;
+  const node = element('span', { className: 'money', role: 'img' }, text);
+  node.insertAdjacentHTML('beforeend', COIN);
+  node.ariaLabel = `${text} ${plural(count, 'mince', 'mince', 'mincí')}`;
+  return node;
 }
 
 // Hvězdy, které jde ručně zvýšit na vyšší barvu, po řádcích podle obtížnosti.
@@ -392,33 +515,31 @@ function finishLesson() {
   state.stars[type.id] = after;
   state.lessons = removeUnfinished(getLessons(), type.id, level, today);
   if (isNext || isDue(before[level], today)) state.days[today] = (state.days[today] ?? 0) + 1;
+  const starMoney = getStarMoney(before, after, level);
+  state.money = getMoney(state) + LESSON_MONEY + starMoney;
   saveState(localStorage, state);
 
-  const gained = after
-    .map((star, i) => ({ type, level: i, color: star.color }))
-    .filter(({ level: i, color }) => color > before[i].color);
   return [
     element('h2', {}, 'Lekce je splněná!'),
-    ...(gained.length > 0
-      ? createCongratulation(type, before, after, gained)
-      : [element('p', {}, describeStar(type, level, today))]),
-    ...(couldRaise && gained.length === 0 ? [element('p', {}, 'Vyšší barva je jen za 3 správné napoprvé.')] : []),
+    createEarned(before, after, starMoney),
+    ...(starMoney > 0 ? [] : [element('p', {}, describeStar(type, level, today))]),
+    ...(couldRaise && starMoney === 0 ? [element('p', {}, 'Vyšší barva je jen za 3 správné napoprvé.')] : []),
     button('Další lekce', startNextLesson, 'primary'),
   ];
 }
 
-function createCongratulation(type, before, after, gained) {
+function createEarned(before, after, starMoney) {
+  const { type, level } = lesson;
+  const { color } = after[level];
   const rank = masterRank(after);
-  return [element('div', { className: 'panel congratulation' },
-    element('p', {}, 'Gratulace!'),
-    ...gained.map(createGainedStar),
-    ...(rank > masterRank(before) ? [element('p', {}, `${MASTER_NAMES[rank]} v typu ${type.title}!`)] : []))];
-}
-
-function createGainedStar({ type, level, color }) {
-  return element('p', {},
-    element('span', { className: `star color-${color}`, ariaHidden: 'true' }, '★'),
-    ` ${type.title}, ${module.levelNames[level]}: ${COLOR_NAMES[color]} hvězda`);
+  return element('div', { className: 'panel earned' },
+    element('p', { className: 'total' }, createMoney(LESSON_MONEY + starMoney, '+')),
+    ...(starMoney > 0 ? [element('p', { className: 'earned-star' },
+      element('span', { className: `star color-${color}`, ariaHidden: 'true' }, '★'),
+      ' ', createMoney(starMoney, '+'), ` ${module.levelNames[level]}: ${COLOR_NAMES[color]} hvězda`)] : []),
+    element('p', {}, createMoney(LESSON_MONEY, '+'), ' za lekci'),
+    ...(rank > masterRank(before) ? [element('p', { className: 'master' }, `${MASTER_NAMES[rank]} v typu ${type.title}!`)] : []),
+    element('p', {}, 'Celkem máš ', createMoney(state.money)));
 }
 
 // ---------- Přenos postupu ----------
@@ -484,6 +605,7 @@ function describeState(described) {
   const lastDay = Object.keys(described.days).sort().at(-1);
   return [
     element('p', {}, `${count} ${plural(count, 'hvězda', 'hvězdy', 'hvězd')}`),
+    element('p', {}, createMoney(getMoney(described)), `, věcí v šatníku: ${described.wardrobe?.owned.length ?? 0}`),
     element('p', {}, `Poslední den v řadě: ${lastDay ? formatDate(lastDay) : 'zatím žádný'}`),
     ...(module.hasSchedule ? [element('p', {}, `Rozvrh: ${described.schedule === undefined ? 'vzorový' : 'vlastní'}`)] : []),
   ];

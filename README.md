@@ -11,6 +11,7 @@ Trénink s generovanými úlohami ve třech obtížnostech. Má dva moduly:
 - Cvičí se po lekcích o 3 úlohách. Chybná úloha se vrací, dokud není správně.
 - Rozdělanou lekci jde dokončit týž den. Téma, které dítě nezvládá, jde přeskočit, `Další lekce` ho nabídne zase až další den.
 - Za lekce jsou bronzové, stříbrné a zlaté hvězdy a řada dnů.
+- Za splněnou lekci a za novou barvu hvězdy v obtížnosti, kterou lekce cvičila, jsou mince. Za ně si dítě kupuje věci v `Šatníku`: vybere si postavu holky nebo kluka s barvou vlasů a obléká ji do koupených věcí, na výběr jich je 24. Mince i šatník má každý modul vlastní.
 - Funguje offline a bez účtu, nic neodesílá.
 - Je určená pro Chrome na Androidu a na počítači.
 
@@ -37,7 +38,7 @@ Postup je uložený jen v daném zařízení a smazáním dat Chrome zmizí. Sou
 2. Soubor přeneste do druhého zařízení.
 3. Tam vyberte stejný modul, zvolte `Načíst postup ze souboru`, vyberte soubor a potvrďte `Nahradit postup`.
 
-Načtení postup v zařízení nahradí, neslučuje. Před potvrzením aplikace ukáže oba postupy k porovnání.
+Načtení postup v zařízení nahradí, neslučuje. Soubor obsahuje i mince a šatník. Před potvrzením aplikace ukáže oba postupy k porovnání, i s mincemi a počtem věcí.
 
 Soubor s postupem hodin obsahuje i rozvrh dne. Načtení zálohy bez rozvrhu vrátí vzorový. Jiné rodině proto posílejte jen soubor rozvrhu, ne postup.
 

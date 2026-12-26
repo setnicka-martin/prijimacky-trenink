@@ -6,6 +6,10 @@ export const WAIT_DAYS = { 1: 7, 2: 21 };
 
 const GOLD = 3;
 
+// Mince za splněnou lekci a za hvězdu, která při ní získala barvu (index = barva).
+export const LESSON_MONEY = 10;
+const STAR_MONEY = [0, 10, 20, 30];
+
 export function toDateKey(date) {
   // toISOString vrací UTC, po půlnoci by dal včerejšek.
   const year = String(date.getFullYear()).padStart(4, '0');
@@ -64,6 +68,12 @@ export function applyLesson(stars, typeIds, typeId, level, hasMistake, today) {
     }
   }
   return typeStars;
+}
+
+// Mince vynese jen hvězda obtížnosti, kterou lekce cvičila, ne lehčí hvězdy, které se tím potvrdí.
+export function getStarMoney(before, after, level) {
+  const { color } = after[level];
+  return color > before[level].color ? STAR_MONEY[color] : 0;
 }
 
 // Vrátí nové hvězdy tématu po přeskočení lekce. Datum přeskočení zmizí, až když je lekce splněná.

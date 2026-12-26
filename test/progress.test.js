@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  addDays, applyLesson, canRaise, dayStreak, getTypeStars, isDue, isUnlocked, masterRank, skipLesson, toDateKey,
+  addDays, applyLesson, canRaise, dayStreak, getStarMoney, getTypeStars, isDue, isUnlocked, masterRank, skipLesson, toDateKey,
 } from '../js/progress.js';
 
 if (new Date(2027, 0, 1).getTimezoneOffset() !== -60 || new Date(2027, 6, 1).getTimezoneOffset() !== -120) {
@@ -203,4 +203,22 @@ test('splněná lekce smaže datum přeskočení, i když se barva nezvýší', 
 test('potvrzení těžší hvězdy datum přeskočení lehčí nesmaže', () => {
   const stars = [{ ...star(1, TODAY), skipped: TODAY }, star(1, TODAY), star(0)];
   assert.deepEqual(finish(stars, 1, false)[0], { ...star(2, '2027-01-31'), skipped: TODAY });
+});
+
+test('mince vynese jen nová barva hvězdy cvičené obtížnosti', () => {
+  for (const [color, money] of [[0, 10], [1, 20], [2, 30]]) {
+    const before = [star(color, color > 0 ? TODAY : null), star(0), star(0)];
+    assert.equal(getStarMoney(before, finish(before, 0, false), 0), money);
+  }
+  const silver = [star(2, TODAY), star(2, TODAY), star(2, TODAY)];
+  const gold = finish(silver, 2, false);
+  assert.deepEqual(gold, [star(3), star(3), star(3)]);
+  assert.equal(getStarMoney(silver, gold, 2), 30);
+});
+
+test('bez nové barvy hvězda mince nevynese', () => {
+  const bronze = [star(1, TODAY), star(0), star(0)];
+  assert.equal(getStarMoney(bronze, finish(bronze, 0, true), 0), 0);
+  const gold = [star(3), star(0), star(0)];
+  assert.equal(getStarMoney(gold, finish(gold, 0, false), 0), 0);
 });

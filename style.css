@@ -165,8 +165,107 @@ button > span {
   background: var(--surface);
 }
 
-.panel.congratulation {
+.panel.earned {
   border: 2px solid var(--gold);
+  background: #fff6d8;
+  text-align: center;
+}
+
+.money {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2em;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.money svg {
+  width: 1.1em;
+  height: 1.1em;
+  margin: 0;
+}
+
+.total {
+  font-size: 3rem;
+  line-height: 1.1;
+}
+
+.earned-star {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.balance {
+  font-size: 1.5rem;
+}
+
+/* Postava zůstává při posouvání věcí vidět, na nízké obrazovce by je zakryla. */
+.stage {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  align-items: center;
+  background: var(--background);
+}
+
+@media (min-height: 560px) {
+  .stage {
+    position: sticky;
+    top: 0;
+  }
+}
+
+.stage svg {
+  margin: 4px auto;
+}
+
+.stage button {
+  margin: 4px 0;
+}
+
+/* Chybějící mince musí jít přečíst i na neaktivním tlačítku. */
+.stage button:disabled {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--text);
+  opacity: 1;
+}
+
+.kinds,
+.items {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.items {
+  grid-template-columns: 1fr 1fr;
+}
+
+.kinds button,
+.items button {
+  margin: 0;
+  padding: 6px;
+  text-align: center;
+}
+
+.kinds button {
+  font-size: 0.9rem;
+  line-height: 1.2;
+}
+
+.items svg {
+  margin: 0 auto 4px;
+}
+
+.items .money {
+  justify-content: center;
+}
+
+[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: #e6ebff;
   font-weight: 600;
 }
 

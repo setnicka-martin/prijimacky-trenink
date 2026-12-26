@@ -1,5 +1,6 @@
 // Uložený postup: načtení, uložení a přenos souborem.
 import { DEFAULT_SCHEDULE, parseSchedule } from './schedule.js';
+import { FIGURES, HAIR_COLORS } from './wardrobe.js';
 
 const MODULE_KEY = 'prijimacky-trenink-modul';
 // Přijímačky mají klíč z doby před moduly, dosavadní postup tak zůstal beze změny.
@@ -48,7 +49,9 @@ export function importState(text, moduleId) {
     && isObject(state.seen)
     && Object.values(state.seen).every(isTypeSeen)
     && (state.lessons === undefined || (Array.isArray(state.lessons) && state.lessons.every(isUnfinishedLesson)))
-    && (state.schedule === undefined || isSchedule(state.schedule));
+    && (state.schedule === undefined || isSchedule(state.schedule))
+    && (state.money === undefined || (Number.isInteger(state.money) && state.money >= 0))
+    && (state.wardrobe === undefined || isWardrobe(state.wardrobe));
   if (!isValid) throw new Error('Neplatný postup');
   if (getModuleId(state) !== moduleId) {
     throw Object.assign(new Error('Postup jiného modulu'), { isOtherModule: true });
@@ -69,6 +72,20 @@ function isSchedule(text) {
   } catch {
     return false;
   }
+}
+
+// Mince přibyly až po vydání, dosavadní postup je nemá.
+export function getMoney(state) {
+  return state.money ?? 0;
+}
+
+// Neznámá věc nevadí, stejně jako neznámé téma.
+function isWardrobe(wardrobe) {
+  return isObject(wardrobe)
+    && Object.hasOwn(FIGURES, wardrobe.figure)
+    && Object.hasOwn(HAIR_COLORS, wardrobe.hairColor)
+    && Array.isArray(wardrobe.owned) && wardrobe.owned.every(id => typeof id === 'string')
+    && isObject(wardrobe.worn) && Object.values(wardrobe.worn).every(id => typeof id === 'string');
 }
 
 function isTypeStars(typeStars) {

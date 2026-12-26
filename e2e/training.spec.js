@@ -33,7 +33,7 @@ test('první lekce s chybou vrátí chybnou úlohu a dá bronzovou hvězdu', asy
   expect(texts[3]).toBe(texts[1]);
 
   await expect(page.getByRole('heading', { name: 'Lekce je splněná!' })).toBeVisible();
-  await expect(page.getByText('★ Cvičný typ 1, Lehká: bronzová hvězda')).toBeVisible();
+  await expect(page.getByText('★ +10 Lehká: bronzová hvězda')).toBeVisible();
   await backToOverview(page);
   await expect(page.getByRole('button', { name: 'Cvičný typ 1' }).getByLabel('Lehká: bronzová')).toBeVisible();
   await expect(page.getByLabel('Lehká: bronzová')).toHaveCount(1);

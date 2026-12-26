@@ -19,6 +19,7 @@ test('první spuštění, lekce hodin a přepnutí na přijímačky', async ({ p
   await expect(page.getByRole('button', { name: taskTypes[0].title }).getByLabel('Lehká: bronzová')).toBeVisible();
   await expect(page.getByLabel(/bronzová/)).toHaveCount(1);
   await expect(page.getByText('Řada: 1 den')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Šatník 20 mincí' })).toBeVisible();
   await saveScreenshot(page, testInfo, 'hodiny-prehled');
 
   await page.getByRole('button', { name: 'Nastavení' }).click();
@@ -30,5 +31,7 @@ test('první spuštění, lekce hodin a přepnutí na přijímačky', async ({ p
     await expect(page.getByRole('heading', { name: 'Trénink na přijímačky' })).toBeVisible();
     await expect(page.getByText('Řada: 0 dní')).toBeVisible();
     await expect(page.getByLabel(/bronzová|stříbrná|zlatá/)).toHaveCount(0);
+    // Mince patří modulu, ve kterém je dítě získalo.
+    await expect(page.getByRole('button', { name: 'Šatník 0 mincí' })).toBeVisible();
   }
 });

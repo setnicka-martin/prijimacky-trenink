@@ -16,6 +16,7 @@ const FILES = [
   'js/progress.js',
   'js/schedule.js',
   'js/state.js',
+  'js/wardrobe.js',
   'js/tasks/arithmetic.js',
   'js/tasks/clock.js',
   'js/tasks/column-chart.js',
