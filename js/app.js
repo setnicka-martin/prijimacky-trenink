@@ -307,27 +307,43 @@ function createGainedStar({ type, level, color }) {
 
 function downloadProgress() {
   if (!readState()) return;
-  const url = URL.createObjectURL(new Blob([exportState(state)], { type: 'application/json' }));
-  element('a', { href: url, download: `${module.fileName}-${getToday()}.json` }).click();
+  downloadFile(`${module.fileName}-${getToday()}.json`, exportState(state), 'application/json');
+}
+
+function downloadFile(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  element('a', { href: url, download: name }).click();
   // Stahování se spouští až po kliknutí, adresa proto musí chvíli platit.
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 function createImport() {
-  const input = element('input', { type: 'file', accept: '.json,application/json', hidden: true });
   const message = element('p', { className: 'bad', role: 'alert' });
-  input.addEventListener('change', async () => {
+  const showError = error => {
+    message.textContent = error.isOtherModule
+      ? 'Soubor obsahuje postup jiného modulu, nic se nezměnilo.'
+      : 'Soubor neobsahuje platný postup, nic se nezměnilo.';
+  };
+  const load = text => {
     try {
-      showImport(importState(await input.files[0].text(), module.id));
+      showImport(importState(text, module.id));
     } catch (error) {
-      message.textContent = error.isOtherModule
-        ? 'Soubor obsahuje postup jiného modulu, nic se nezměnilo.'
-        : 'Soubor neobsahuje platný postup, nic se nezměnilo.';
-      // Jinak by nešlo vybrat znovu stejný soubor.
-      input.value = '';
+      showError(error);
     }
+  };
+  return [...createFileButton('Načíst postup ze souboru', '.json,application/json', load, showError), message];
+}
+
+// Tlačítko, které předá text vybraného souboru, nebo chybu, když soubor nejde přečíst.
+function createFileButton(title, accept, onLoad, onError) {
+  const input = element('input', { type: 'file', accept, hidden: true });
+  input.addEventListener('change', async () => {
+    const [file] = input.files;
+    // Jinak by nešlo vybrat znovu stejný soubor.
+    input.value = '';
+    await file.text().then(onLoad, onError);
   });
-  return [button('Načíst postup ze souboru', () => input.click()), input, message];
+  return [button(title, () => input.click()), input];
 }
 
 function showImport(imported) {
@@ -358,12 +374,18 @@ function describeState(described) {
 
 // Načte postup z úložiště. Když nejde přečíst, ukáže to a vrátí false.
 function readState() {
+  if (loadCurrentState()) return true;
+  showLoadError();
+  return false;
+}
+
+// Načte postup z úložiště bez chybové obrazovky. Vrátí, zda jde přečíst.
+function loadCurrentState() {
   try {
     state = loadState(localStorage, module.id);
     return true;
   } catch {
     state = null;
-    showLoadError();
     return false;
   }
 }

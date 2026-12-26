@@ -42,21 +42,20 @@ const fraction = {
 };
 
 export const taskTypes = [
-  createType('hands-digital', 'Ručičky a digitální hodiny', hands, digital, MINUTES),
-  createType('digital-words', 'Digitální hodiny a čas slovy', digital, words, MINUTES),
-  createType('hands-words', 'Ručičky a čas slovy', hands, words, MINUTES),
-  createType('fraction-words', 'Čas zlomkem a slovy', fraction, words, FRACTION_MINUTES),
+  createType('hands-digital', 'Ručičky a digitální hodiny', hands, digital, drawTime(MINUTES, true)),
+  createType('digital-words', 'Digitální hodiny a čas slovy', digital, words, drawTime(MINUTES)),
+  createType('hands-words', 'Ručičky a čas slovy', hands, words, drawTime(MINUTES, true)),
+  createType('fraction-words', 'Čas zlomkem a slovy', fraction, words, drawTime(FRACTION_MINUTES)),
 ];
 
-function createType(id, title, first, second, minutes) {
+// draw vylosuje čas a aspoň 4 špatné možnosti.
+function createType(id, title, first, second, draw) {
   return {
     id,
     title,
     drawParameters(level, random) {
-      const time = { hour: randomInt(random, 1, 12), minute: pick(random, minutes[level]) };
+      const { time, wrong } = draw(level, random);
       const isReversed = pick(random, [false, true]);
-      const wrong = getMistakes(time, first === hands)
-        .filter(mistake => first.format(mistake) && second.format(mistake));
       const count = isReversed && first.isPicture ? 3 : 4;
       return { ...time, isReversed, choices: shuffle(random, [time, ...shuffle(random, wrong).slice(0, count)]) };
     },
@@ -79,6 +78,15 @@ function createType(id, title, first, second, minutes) {
         ],
       };
     },
+  };
+}
+
+function drawTime(minutes, hasHands = false) {
+  return (level, random) => {
+    const time = { hour: randomInt(random, 1, 12), minute: pick(random, minutes[level]) };
+    const wrong = getMistakes(time, hasHands);
+    // Zlomek nemají všechny časy, nesmí být ani mezi možnostmi.
+    return { time, wrong: minutes === FRACTION_MINUTES ? wrong.filter(formatFraction) : wrong };
   };
 }
 
