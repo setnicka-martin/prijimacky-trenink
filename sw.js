@@ -12,6 +12,7 @@ const FILES = [
   'icon-512.png',
   'js/app.js',
   'js/lesson.js',
+  'js/modules.js',
   'js/progress.js',
   'js/state.js',
   'js/tasks/arithmetic.js',
