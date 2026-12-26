@@ -6,7 +6,8 @@ import {
   applyLesson, canRaise, dayStreak, getTypeStars, hasColorEverywhere, isDue, isUnlocked, masterRank, toDateKey,
 } from './progress.js';
 import { modules } from './modules.js';
-import { exportState, importState, loadModuleId, loadState, saveModuleId, saveState } from './state.js';
+import { exportState, getSchedule, importState, loadModuleId, loadState, saveModuleId, saveState } from './state.js';
+import { parseSchedule } from './schedule.js';
 import { formatNumber, plural } from './tasks/helpers.js';
 
 const COLOR_NAMES = ['zatím nezískaná', 'bronzová', 'stříbrná', 'zlatá'];
@@ -21,6 +22,10 @@ const main = document.querySelector('main');
 let module = modules.find(({ id }) => id === loadModuleId(localStorage)) ?? null;
 // Postup vybraného modulu z úložiště, null, když nejde přečíst. Jiné okno ho může změnit, před každým použitím se proto načte znovu.
 let state = null;
+// Události rozvrhu a témata, která se s ním dají nabídnout. Platí pro načtený postup.
+let events = [];
+let taskTypes = [];
+let typeIds = [];
 // Probíhající lekce, mimo ni null.
 let lesson = null;
 
@@ -35,7 +40,46 @@ function showModuleChoice() {
 }
 
 function showSettings() {
-  show('settings', backButton(), element('h1', {}, 'Nastavení'), element('h2', {}, 'Co chceš trénovat?'), ...createModuleButtons());
+  // Bez čitelného postupu zůstane Nastavení dostupné, jen bez rozvrhu.
+  loadCurrentState();
+  show('settings', backButton(), element('h1', {}, 'Nastavení'), element('h2', {}, 'Co chceš trénovat?'), ...createModuleButtons(),
+    ...(module.hasSchedule && state ? createSchedule() : []));
+}
+
+// Textové pole s rozvrhem. Uloží se jen celý bez chyby.
+function createSchedule() {
+  const text = element('textarea', { value: getSchedule(state), rows: 14, ariaLabel: 'Rozvrh dne', spellcheck: false });
+  const message = element('p', { role: 'alert' });
+  const showError = reason => {
+    message.className = 'bad';
+    message.textContent = `${reason} Rozvrh zůstal beze změny.`;
+  };
+  const save = newText => {
+    try {
+      parseSchedule(newText);
+    } catch (error) {
+      showError(error.message);
+      return;
+    }
+    if (!readState()) return;
+    state.schedule = newText;
+    saveState(localStorage, state);
+    selectTypes();
+    text.value = newText;
+    const missing = module.taskTypes.filter(type => !taskTypes.includes(type)).map(type => type.title);
+    message.className = 'good';
+    message.textContent = `Rozvrh je uložený.${missing.length > 0
+      ? ` Témata, která se teď nenabízejí: ${missing.join(', ')}. Potřebují aspoň 5 různých časů, na ručičkách jsou 7:00 a 19:00 stejné.` : ''}`;
+  };
+  return [
+    element('h2', {}, 'Rozvrh dne'),
+    element('p', { className: 'note' }, 'Na každý řádek jedna činnost, třeba „6:30 vstávání“. Témata s činnostmi potřebují aspoň 5 různých časů.'),
+    text,
+    message,
+    button('Uložit rozvrh', () => save(text.value), 'primary'),
+    button('Stáhnout rozvrh', () => downloadFile('hodiny-rozvrh.txt', text.value, 'text/plain')),
+    ...createFileButton('Nahrát rozvrh', '.txt,text/plain', save, () => showError('Soubor nejde přečíst.')),
+  ];
 }
 
 function createModuleButtons() {
@@ -68,7 +112,7 @@ function showOverview() {
     element('p', {}, `Řada: ${streak} ${plural(streak, 'den', 'dny', 'dní')}`),
     button('Další lekce', startNextLesson, 'primary'),
     ...createRepetition(today),
-    element('div', { className: 'cards' }, ...module.taskTypes.map(createCard)),
+    element('div', { className: 'cards' }, ...taskTypes.map(createCard)),
     button('Uložit postup do souboru', downloadProgress),
     ...createImport(),
     button('Nastavení', showSettings));
@@ -77,8 +121,8 @@ function showOverview() {
 // Hvězdy, které jde ručně zvýšit na vyšší barvu, po řádcích podle obtížnosti.
 function createRepetition(today) {
   const lines = module.levelNames.flatMap((levelName, level) => {
-    const types = module.taskTypes.filter(({ id }) =>
-      getTypeStars(state.stars, id)[level].color > 0 && canRaise(state.stars, module.typeIds, id, level, today));
+    const types = taskTypes.filter(({ id }) =>
+      getTypeStars(state.stars, id)[level].color > 0 && canRaise(state.stars, typeIds, id, level, today));
     if (types.length === 0) return [];
     // V jedné obtížnosti jde zvýšit vždy jen jedna barva.
     const { color } = getTypeStars(state.stars, types[0].id)[level];
@@ -124,19 +168,19 @@ function describeStar(type, level, today) {
   const star = typeStars[level];
   if (star.color === 3) return 'Hvězda je zlatá, lekce ji už nezmění.';
   const next = NEXT_COLOR_NAMES[star.color];
-  if (canRaise(state.stars, module.typeIds, type.id, level, today)) {
+  if (canRaise(state.stars, typeIds, type.id, level, today)) {
     return `Jde získat ${next}: ${star.color === 0 ? '3 úlohy, chyby jdou opravit' : '3 správné napoprvé'}.`;
   }
   const from = isDue(star, today) ? '' : ` od ${formatDate(star.from)}`;
-  const condition = hasColorEverywhere(state.stars, module.typeIds, level, star.color) ? ''
+  const condition = hasColorEverywhere(state.stars, typeIds, level, star.color) ? ''
     : `, až bude mít obtížnost ${module.levelNames[level]} ${NEXT_COLOR_NAMES[star.color - 1]} ve všech tématech`;
   return `Hvězda se teď nezmění, ${next} jde získat${from}${condition}.`;
 }
 
 function startNextLesson() {
   if (!readState()) return;
-  const { typeId, level } = chooseNext(state.stars, module.typeIds, getToday(), Math.random);
-  startLesson(module.taskTypes.find(type => type.id === typeId), level, true);
+  const { typeId, level } = chooseNext(state.stars, typeIds, getToday(), Math.random);
+  startLesson(taskTypes.find(type => type.id === typeId), level, true);
 }
 
 // isNext = lekce z tlačítka Další lekce, počítá se do řady vždy.
@@ -148,8 +192,13 @@ function startLesson(type, level, isNext) {
 function showTask() {
   if (!readState()) return;
   const { type, level, queue } = lesson;
+  // Jiné okno mohlo rozvrh zkrátit tak, že se téma už nenabízí.
+  if (!queue[0] && !taskTypes.includes(type)) {
+    showOverview();
+    return;
+  }
   const seen = state.seen[type.id] ?? [[], [], []];
-  queue[0] ??= drawParameters(type, level, seen[level], Math.random);
+  queue[0] ??= drawParameters(type, level, seen[level], Math.random, events);
   state.seen[type.id] = seen.map((keys, i) => (i === level ? addSeen(keys, queue[0].key) : keys));
   saveState(localStorage, state);
 
@@ -270,8 +319,8 @@ function finishLesson() {
   const { type, level, answered, isNext } = lesson;
   const today = getToday();
   const before = getTypeStars(state.stars, type.id);
-  const couldRaise = canRaise(state.stars, module.typeIds, type.id, level, today);
-  const after = applyLesson(state.stars, module.typeIds, type.id, level, answered > LESSON_SIZE, today);
+  const couldRaise = canRaise(state.stars, typeIds, type.id, level, today);
+  const after = applyLesson(state.stars, typeIds, type.id, level, answered > LESSON_SIZE, today);
   state.stars[type.id] = after;
   if (isNext || isDue(before[level], today)) state.days[today] = (state.days[today] ?? 0) + 1;
   saveState(localStorage, state);
@@ -367,6 +416,7 @@ function describeState(described) {
   return [
     element('p', {}, `${count} ${plural(count, 'hvězda', 'hvězdy', 'hvězd')}`),
     element('p', {}, `Poslední den v řadě: ${lastDay ? formatDate(lastDay) : 'zatím žádný'}`),
+    ...(module.hasSchedule ? [element('p', {}, `Rozvrh: ${described.schedule === undefined ? 'vzorový' : 'vlastní'}`)] : []),
   ];
 }
 
@@ -383,11 +433,18 @@ function readState() {
 function loadCurrentState() {
   try {
     state = loadState(localStorage, module.id);
+    selectTypes();
     return true;
   } catch {
     state = null;
     return false;
   }
+}
+
+function selectTypes() {
+  events = parseSchedule(getSchedule(state));
+  taskTypes = module.taskTypes.filter(type => type.isAvailable?.(events) ?? true);
+  typeIds = taskTypes.map(type => type.id);
 }
 
 function getToday() {

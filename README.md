@@ -3,7 +3,7 @@
 Trénink s generovanými úlohami ve třech obtížnostech. Má dva moduly:
 
 - **Přijímačky:** matematika na přijímací zkoušky na osmiletá gymnázia, 8 témat.
-- **Hodiny:** čtení času, 4 témata: ručičky a digitální hodiny, digitální hodiny a čas slovy, ručičky a čas slovy, čas zlomkem a slovy.
+- **Hodiny:** čtení času, 8 témat: ručičky a digitální hodiny, digitální hodiny a čas slovy, ručičky a čas slovy, čas zlomkem a slovy, činnosti a digitální hodiny, činnosti a ručičky, odpoledne, kolik bude.
 
 **[Spustit aplikaci](https://setnicka-martin.github.io/prijimacky-trenink/)**
 
@@ -20,6 +20,14 @@ Trénink s generovanými úlohami ve třech obtížnostech. Má dva moduly:
 
 Internet je potřeba k prvnímu otevření a ke stažení nové verze.
 
+## Rozvrh dne
+
+Témata s činnostmi se ptají na rozvrh dne. Aplikace má vzorový, vlastní se zapíše v modulu Hodiny v `Nastavení`:
+
+- Na každém řádku je jedna činnost ve tvaru `6:30 vstávání`. Minuty jsou po pěti a činnosti se neopakují.
+- Témata s činnostmi se nabízejí, když má rozvrh aspoň 5 různých časů. Na ručičkách jsou 7:00 a 19:00 stejné.
+- `Stáhnout rozvrh` uloží text z pole do souboru `hodiny-rozvrh.txt`, `Nahrát rozvrh` ho ze souboru načte a hned uloží.
+
 ## Přenos postupu
 
 Postup je uložený jen v daném zařízení a smazáním dat Chrome zmizí. Soubor s postupem proto slouží i jako záloha. Patří vždy jen jednomu modulu, každý modul se ukládá zvlášť.
@@ -29,6 +37,8 @@ Postup je uložený jen v daném zařízení a smazáním dat Chrome zmizí. Sou
 3. Tam vyberte stejný modul, zvolte `Načíst postup ze souboru`, vyberte soubor a potvrďte `Nahradit postup`.
 
 Načtení postup v zařízení nahradí, neslučuje. Před potvrzením aplikace ukáže oba postupy k porovnání.
+
+Soubor s postupem hodin obsahuje i rozvrh dne. Načtení zálohy bez rozvrhu vrátí vzorový. Jiné rodině proto posílejte jen soubor rozvrhu, ne postup.
 
 ## Pro vývojáře
 

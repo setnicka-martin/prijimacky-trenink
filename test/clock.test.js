@@ -96,7 +96,7 @@ function checkChoices({ choices, pictures, answer }) {
   if (pictures) assert.equal(new Set(pictures).size, 4);
 }
 
-for (const type of taskTypes) {
+for (const type of [handsDigital, digitalWords, handsWords, fractionWords]) {
   test(`${type.id}: stejný čas a směr má stejný klíč i s jinými možnostmi`, () => {
     const random = createRandom(388);
     const drawn = new Map();

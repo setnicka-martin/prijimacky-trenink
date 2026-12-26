@@ -43,8 +43,8 @@ export async function answer(page, isCorrect) {
 // Odpoví na zobrazenou úlohu hodin. Zadání vezme z uloženého postupu, je v něm jako poslední.
 export async function answerClock(page, type, level, isCorrect) {
   const { seen } = JSON.parse(await readProgress(page, 'clock'));
-  const { hour, minute, isReversed } = JSON.parse(seen[type.id][level].at(-1));
-  const { answer } = type.build(level, { hour, minute, isReversed, choices: [{ hour, minute }] }).questions[0];
+  const parameters = JSON.parse(seen[type.id][level].at(-1));
+  const { answer } = type.build(level, { ...parameters, choices: [parameters] }).questions[0];
   const choices = page.getByRole('radio');
   const values = await choices.evaluateAll(nodes => nodes.map(node => node.value));
   await choices.nth(values.findIndex(value => (value === answer) === isCorrect)).check();

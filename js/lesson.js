@@ -32,10 +32,10 @@ export function chooseNext(stars, typeIds, today, random) {
 }
 
 // Vylosuje úlohu, která ještě nebyla. Když žádná nepřijde, vrátí z vylosovaných tu nejdávnější.
-export function drawParameters(type, level, seen, random) {
+export function drawParameters(type, level, seen, random, events) {
   let oldest = null;
   for (let i = 0; i < DRAW_ATTEMPTS; i++) {
-    const parameters = type.drawParameters(level, random);
+    const parameters = type.drawParameters(level, random, events);
     const key = getKey(parameters);
     const index = seen.indexOf(key);
     if (index < 0) return { parameters, key };

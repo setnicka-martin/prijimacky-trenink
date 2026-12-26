@@ -1,4 +1,5 @@
 // Uložený postup: načtení, uložení a přenos souborem.
+import { DEFAULT_SCHEDULE, parseSchedule } from './schedule.js';
 
 const MODULE_KEY = 'prijimacky-trenink-modul';
 // Přijímačky mají klíč z doby před moduly, dosavadní postup tak zůstal beze změny.
@@ -45,12 +46,28 @@ export function importState(text, moduleId) {
     && isObject(state.days)
     && Object.entries(state.days).every(([day, count]) => isDateKey(day) && Number.isInteger(count) && count > 0)
     && isObject(state.seen)
-    && Object.values(state.seen).every(isTypeSeen);
+    && Object.values(state.seen).every(isTypeSeen)
+    && (state.schedule === undefined || isSchedule(state.schedule));
   if (!isValid) throw new Error('Neplatný postup');
   if (getModuleId(state) !== moduleId) {
     throw Object.assign(new Error('Postup jiného modulu'), { isOtherModule: true });
   }
   return state;
+}
+
+// Bez vlastního rozvrhu platí vzorový.
+export function getSchedule(state) {
+  return state.schedule ?? DEFAULT_SCHEDULE;
+}
+
+function isSchedule(text) {
+  if (typeof text !== 'string') return false;
+  try {
+    parseSchedule(text);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function isTypeStars(typeStars) {

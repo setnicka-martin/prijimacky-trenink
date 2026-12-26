@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { DEFAULT_SCHEDULE, parseSchedule } from '../js/schedule.js';
 import { modules } from '../js/modules.js';
 import { createRandom } from './random.js';
 
+const events = parseSchedule(DEFAULT_SCHEDULE);
 const taskTypes = modules.flatMap(module => module.taskTypes);
 
 test('typy mají jedinečné id a název', () => {
@@ -14,7 +16,7 @@ for (const type of taskTypes) {
   for (const level of [0, 1, 2]) {
     test(`${type.id}, obtížnost ${level}: 1000 náhodných úloh`, () => {
       const random = createRandom(377);
-      for (let i = 0; i < 1000; i++) checkTask(type.build(level, type.drawParameters(level, random)));
+      for (let i = 0; i < 1000; i++) checkTask(type.build(level, type.drawParameters(level, random, events)));
     });
   }
 }

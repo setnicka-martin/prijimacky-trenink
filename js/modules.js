@@ -10,7 +10,6 @@ export const modules = [
     levelNames: ['Lehká', 'Střední', 'Úroveň zkoušky'],
     fileName: 'prijimacky-postup',
     taskTypes: examTypes,
-    typeIds: examTypes.map(type => type.id),
   },
   {
     id: 'clock',
@@ -19,6 +18,6 @@ export const modules = [
     levelNames: ['Lehká', 'Střední', 'Těžká'],
     fileName: 'hodiny-postup',
     taskTypes: clockTypes,
-    typeIds: clockTypes.map(type => type.id),
+    hasSchedule: true,
   },
 ];

@@ -14,6 +14,7 @@ const FILES = [
   'js/lesson.js',
   'js/modules.js',
   'js/progress.js',
+  'js/schedule.js',
   'js/state.js',
   'js/tasks/arithmetic.js',
   'js/tasks/clock.js',
