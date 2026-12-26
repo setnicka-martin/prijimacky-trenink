@@ -1,6 +1,6 @@
 # LEK-381 - První verze
 
-**Souvislost:** [[lek-382-lekce]]
+**Souvislosti:** [[lek-382-lekce]], [[lek-384-opravy-prvni-verze]]
 
 > Dokument vysvětluje rozhodnutí z první verze aplikace, která platí i po zavedení lekcí. Zároveň se zmenšuje sada scénářů spouštěná před vydáním: zůstává v ní hlavní cesta každé funkce, okrajové případy jsou vedle dokumentů a spouštějí se ručně.
 
@@ -12,7 +12,7 @@ První verze vznikla bez dokumentu, důvody jejích rozhodnutí nebyly nikde zap
 
 ### Aplikace
 
-Stránka bez serveru: úlohy generuje prohlížeč, postup je v jeho úložišti a mezi zařízeními se přenáší souborem. Service worker bere soubory ze sítě a při výpadku z uložené kopie. Osm témat je vybraných podle zkušebního testu. Pravidla hvězd, řady a výběru úloh popisuje [[lek-382-lekce]].
+Stránka bez serveru: úlohy generuje prohlížeč, postup je v jeho úložišti a mezi zařízeními se přenáší souborem. Service worker při spuštění stáhne celou aplikaci do uložené kopie a spustí ji z ní, podrobnosti popisuje [[lek-384-opravy-prvni-verze]]. Osm témat je vybraných podle zkušebního testu. Pravidla hvězd, řady a výběru úloh popisuje [[lek-382-lekce]].
 
 ### Testy
 
@@ -44,11 +44,5 @@ Stránka bez serveru: úlohy generuje prohlížeč, postup je v jeho úložišti
 - Přehled se v žádné ze dvou šířek neposouvá vodorovně.
 
 ## Poznámky
-
-Známé chyby první verze, které platí i po zavedení lekcí a zatím nejsou opravené:
-
-- Ve dvou oknech přepíše starší okno postup, který druhé mezitím načetlo ze souboru. Stačí v něm otevřít lekci.
-- Když server neodpovídá (slabý signál), aplikace čeká na síť bez limitu, i když má uloženou kopii.
-- Když spojení spadne uprostřed stahování nové verze, zůstanou v kopii soubory z obou verzí. Pokud do sebe nezapadají, je stránka prázdná, dokud se nestáhne celá nová verze.
 
 Počítadlo správných v řadě zrušily lekce, scénář k němu proto nevznikl.

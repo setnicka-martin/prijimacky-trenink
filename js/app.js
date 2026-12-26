@@ -19,23 +19,13 @@ const MASTER_NAMES = ['', 'Mistr', 'Stříbrný mistr', 'Zlatý mistr'];
 const CALCULATION = /(\(?\d[\d\u00a0]*\)?(?: [+−·:=] \(?\d[\d\u00a0]*\)?)+(?: =$)?\S*)/;
 
 const main = document.querySelector('main');
-// Zůstane prázdný, když uložený postup nejde přečíst.
+// Postup z úložiště, null, když nejde přečíst. Jiné okno ho může změnit, před každým použitím se proto načte znovu.
 let state = null;
 // Probíhající lekce, mimo ni null.
 let lesson = null;
 
-start();
+showOverview();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
-
-function start() {
-  try {
-    state = loadState(localStorage);
-  } catch {
-    showLoadError();
-    return;
-  }
-  showOverview();
-}
 
 // ---------- Obrazovky ----------
 
@@ -48,6 +38,7 @@ function showLoadError() {
 
 function showOverview() {
   lesson = null;
+  if (!readState()) return;
   const today = getToday();
   const streak = dayStreak(state.days, today);
   show('overview',
@@ -86,27 +77,28 @@ function createCard(type) {
 }
 
 function showLevels(type) {
+  if (!readState()) return;
   const today = getToday();
   const typeStars = getTypeStars(state.stars, type.id);
   show('levels',
     backButton(),
     element('h1', {}, type.title),
     ...typeStars.map((star, level) => {
-      const isLocked = !isUnlocked(typeStars, level);
       const item = button('', () => startLesson(type, level, false));
-      item.disabled = isLocked;
+      item.disabled = !isUnlocked(typeStars, level);
       item.append(
         element('span', { className: 'name' }, LEVEL_NAMES[level]),
         element('span', {}, createStar(star, level)),
-        element('span', { className: 'note' }, isLocked
-          ? `Zamčeno: nejdřív získej bronz v obtížnosti ${LEVEL_NAMES[level - 1]}.`
-          : describeStar(type, level, today)));
+        element('span', { className: 'note' }, describeStar(type, level, today)));
       return item;
     }));
 }
 
 function describeStar(type, level, today) {
-  const star = getTypeStars(state.stars, type.id)[level];
+  const typeStars = getTypeStars(state.stars, type.id);
+  // Lekce zamčené obtížnosti jde dokončit, když ji zamkne až postup načtený v jiném okně.
+  if (!isUnlocked(typeStars, level)) return `Zamčeno: nejdřív získej bronz v obtížnosti ${LEVEL_NAMES[level - 1]}.`;
+  const star = typeStars[level];
   if (star.color === 3) return 'Hvězda je zlatá, lekce ji už nezmění.';
   const next = NEXT_COLOR_NAMES[star.color];
   if (canRaise(state.stars, TYPE_IDS, type.id, level, today)) {
@@ -119,6 +111,7 @@ function describeStar(type, level, today) {
 }
 
 function startNextLesson() {
+  if (!readState()) return;
   const { typeId, level } = chooseNext(state.stars, TYPE_IDS, getToday(), Math.random);
   startLesson(taskTypes.find(type => type.id === typeId), level, true);
 }
@@ -130,6 +123,7 @@ function startLesson(type, level, isNext) {
 }
 
 function showTask() {
+  if (!readState()) return;
   const { type, level, queue } = lesson;
   const seen = state.seen[type.id] ?? [[], [], []];
   queue[0] ??= drawParameters(type, level, seen[level], Math.random);
@@ -216,6 +210,7 @@ function formatAnswer(question) {
 }
 
 function showResult(task, isCorrect, progress) {
+  if (!readState()) return;
   lesson = answerLesson(lesson, isCorrect);
   progress.textContent = describeLesson(lesson);
   const solution = element('div', { className: 'panel' },
@@ -276,6 +271,7 @@ function createGainedStar({ type, level, color }) {
 // ---------- Přenos postupu ----------
 
 function downloadProgress() {
+  if (!readState()) return;
   const url = URL.createObjectURL(new Blob([exportState(state)], { type: 'application/json' }));
   element('a', { href: url, download: `prijimacky-postup-${getToday()}.json` }).click();
   // Stahování se spouští až po kliknutí, adresa proto musí chvíli platit.
@@ -298,16 +294,17 @@ function createImport() {
 }
 
 function showImport(imported) {
+  // Při nečitelném postupu zůstane state null, porovnání to ukáže.
+  readState();
   show('import',
     element('h1', {}, 'Nahradit postup v tomto zařízení?'),
     element('div', { className: 'panel' }, element('h2', {}, 'V souboru'), ...describeState(imported)),
     element('div', { className: 'panel' }, element('h2', {}, 'V tomto zařízení'), ...describeState(state)),
     button('Nahradit postup', () => {
-      state = imported;
-      saveState(localStorage, state);
+      saveState(localStorage, imported);
       showOverview();
     }, 'primary'),
-    button('Zrušit', state ? showOverview : showLoadError));
+    button('Zrušit', showOverview));
 }
 
 function describeState(described) {
@@ -321,6 +318,18 @@ function describeState(described) {
 }
 
 // ---------- Pomocné funkce ----------
+
+// Načte postup z úložiště. Když nejde přečíst, ukáže to a vrátí false.
+function readState() {
+  try {
+    state = loadState(localStorage);
+    return true;
+  } catch {
+    state = null;
+    showLoadError();
+    return false;
+  }
+}
 
 function getToday() {
   return toDateKey(new Date());
