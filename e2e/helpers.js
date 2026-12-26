@@ -1,28 +1,32 @@
 import { fileURLToPath } from 'node:url';
 import { expect } from '@playwright/test';
 
-const STORAGE_KEY = 'prijimacky-trenink-2';
+const MODULE_KEY = 'prijimacky-trenink-modul';
+const STORAGE_KEYS = { exams: 'prijimacky-trenink-2', clock: 'prijimacky-trenink-hodiny' };
 
+// Vybere i modul přijímaček, a to při každém načtení stránky. Scénáře, které modul přepínají, ji proto nesmějí použít.
 export async function usePracticeTypes(page) {
+  await page.addInitScript(key => localStorage.setItem(key, 'exams'), MODULE_KEY);
   await page.route('**/js/tasks/index.js', route => route.fulfill({
     path: fileURLToPath(new URL('practice-types.js', import.meta.url)),
     contentType: 'text/javascript; charset=utf-8',
   }));
 }
 
-// Vloží postup do úložiště a načte s ním aplikaci.
-export async function openWithProgress(page, state) {
+// Vybere modul, vloží jeho postup do úložiště a načte s ním aplikaci.
+export async function openWithProgress(page, state, moduleId = 'exams') {
   await page.goto('./');
-  await writeProgress(page, typeof state === 'string' ? state : JSON.stringify(state));
+  await page.evaluate(([key, value]) => localStorage.setItem(key, value), [MODULE_KEY, moduleId]);
+  await writeProgress(page, typeof state === 'string' ? state : JSON.stringify(state), moduleId);
   await page.reload();
 }
 
-export function writeProgress(page, text) {
-  return page.evaluate(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, text]);
+export function writeProgress(page, text, moduleId = 'exams') {
+  return page.evaluate(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEYS[moduleId], text]);
 }
 
-export function readProgress(page) {
-  return page.evaluate(key => localStorage.getItem(key), STORAGE_KEY);
+export function readProgress(page, moduleId = 'exams') {
+  return page.evaluate(key => localStorage.getItem(key), STORAGE_KEYS[moduleId]);
 }
 
 export function star(color, from = null) {
@@ -33,6 +37,17 @@ export function star(color, from = null) {
 export async function answer(page, isCorrect) {
   for (const input of await page.getByRole('textbox').all()) await input.fill(isCorrect ? '42' : '41');
   for (const choice of await page.getByRole('radio', { name: isCorrect ? 'správná' : 'první' }).all()) await choice.check();
+  await page.getByRole('button', { name: 'Zkontrolovat' }).click();
+}
+
+// Odpoví na zobrazenou úlohu hodin. Zadání vezme z uloženého postupu, je v něm jako poslední.
+export async function answerClock(page, type, level, isCorrect) {
+  const { seen } = JSON.parse(await readProgress(page, 'clock'));
+  const { hour, minute, isReversed } = JSON.parse(seen[type.id][level].at(-1));
+  const { answer } = type.build(level, { hour, minute, isReversed, choices: [{ hour, minute }] }).questions[0];
+  const choices = page.getByRole('radio');
+  const values = await choices.evaluateAll(nodes => nodes.map(node => node.value));
+  await choices.nth(values.findIndex(value => (value === answer) === isCorrect)).check();
   await page.getByRole('button', { name: 'Zkontrolovat' }).click();
 }
 

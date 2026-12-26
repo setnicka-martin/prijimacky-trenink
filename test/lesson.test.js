@@ -119,3 +119,10 @@ test('úloha s jinými chybnými možnostmi je tatáž úloha', () => {
   assert.notEqual(draw([1, 2], 5).key, draw([1, 2], 6).key);
   assert.deepEqual(draw([1, 2], 5).parameters, { number: 5, wrong: [1, 2] });
 });
+
+test('úloha s jinými nabídnutými možnostmi je tatáž úloha', () => {
+  const draw = (choices, number) => drawParameters({ drawParameters: () => ({ number, choices }) }, 0, [], assert.fail);
+  assert.equal(draw([1, 2], 5).key, draw([2, 1], 5).key);
+  assert.notEqual(draw([1, 2], 5).key, draw([1, 2], 6).key);
+  assert.deepEqual(draw([1, 2], 5).parameters, { number: 5, choices: [1, 2] });
+});

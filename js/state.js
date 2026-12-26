@@ -1,26 +1,42 @@
 // Uložený postup: načtení, uložení a přenos souborem.
 
-const STORAGE_KEY = 'prijimacky-trenink-2';
+const MODULE_KEY = 'prijimacky-trenink-modul';
+// Přijímačky mají klíč z doby před moduly, dosavadní postup tak zůstal beze změny.
+const STORAGE_KEYS = { exams: 'prijimacky-trenink-2', clock: 'prijimacky-trenink-hodiny' };
 const VERSION = 2;
 
-export function createState() {
-  return { version: VERSION, stars: {}, days: {}, seen: {} };
+// Zařízení s postupem z doby před moduly má vybrané přijímačky.
+export function loadModuleId(storage) {
+  return storage.getItem(MODULE_KEY) ?? (storage.getItem(STORAGE_KEYS.exams) === null ? null : 'exams');
 }
 
-export function loadState(storage) {
-  const text = storage.getItem(STORAGE_KEY);
-  return text === null ? createState() : importState(text);
+export function saveModuleId(storage, moduleId) {
+  storage.setItem(MODULE_KEY, moduleId);
+}
+
+export function createState(moduleId) {
+  return { version: VERSION, module: moduleId, stars: {}, days: {}, seen: {} };
+}
+
+export function loadState(storage, moduleId) {
+  const text = storage.getItem(STORAGE_KEYS[moduleId]);
+  return text === null ? createState(moduleId) : importState(text, moduleId);
 }
 
 export function saveState(storage, state) {
-  storage.setItem(STORAGE_KEY, exportState(state));
+  storage.setItem(STORAGE_KEYS[getModuleId(state)], exportState(state));
 }
 
 export function exportState(state) {
   return JSON.stringify(state);
 }
 
-export function importState(text) {
+// Postup z doby před moduly modul neuvádí, patří přijímačkám.
+function getModuleId(state) {
+  return state.module ?? 'exams';
+}
+
+export function importState(text, moduleId) {
   const state = JSON.parse(text);
   const isValid = isObject(state)
     && state.version === VERSION
@@ -31,6 +47,9 @@ export function importState(text) {
     && isObject(state.seen)
     && Object.values(state.seen).every(isTypeSeen);
   if (!isValid) throw new Error('Neplatný postup');
+  if (getModuleId(state) !== moduleId) {
+    throw Object.assign(new Error('Postup jiného modulu'), { isOtherModule: true });
+  }
   return state;
 }
 

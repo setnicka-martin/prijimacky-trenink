@@ -1,9 +1,13 @@
 # Trénink na přijímačky
 
-Trénink matematiky na přijímací zkoušky na osmiletá gymnázia: 8 témat s generovanými úlohami ve třech obtížnostech.
+Trénink s generovanými úlohami ve třech obtížnostech. Má dva moduly:
+
+- **Přijímačky:** matematika na přijímací zkoušky na osmiletá gymnázia, 8 témat.
+- **Hodiny:** čtení času, 4 témata: ručičky a digitální hodiny, digitální hodiny a čas slovy, ručičky a čas slovy, čas zlomkem a slovy.
 
 **[Spustit aplikaci](https://setnicka-martin.github.io/prijimacky-trenink/)**
 
+- Modul se vybírá při prvním spuštění a dá se změnit v `Nastavení`. Každý má vlastní hvězdy a řadu dnů.
 - Cvičí se po lekcích o 3 úlohách. Chybná úloha se vrací, dokud není správně.
 - Za lekce jsou bronzové, stříbrné a zlaté hvězdy a řada dnů.
 - Funguje offline a bez účtu, nic neodesílá.
@@ -18,11 +22,11 @@ Internet je potřeba k prvnímu otevření a ke stažení nové verze.
 
 ## Přenos postupu
 
-Postup je uložený jen v daném zařízení a smazáním dat Chrome zmizí. Soubor s postupem proto slouží i jako záloha.
+Postup je uložený jen v daném zařízení a smazáním dat Chrome zmizí. Soubor s postupem proto slouží i jako záloha. Patří vždy jen jednomu modulu, každý modul se ukládá zvlášť.
 
-1. Na přehledu zvolte `Uložit postup do souboru`. Stáhne se `prijimacky-postup-RRRR-MM-DD.json`.
+1. Na přehledu zvolte `Uložit postup do souboru`. Stáhne se `prijimacky-postup-RRRR-MM-DD.json`, v modulu Hodiny `hodiny-postup-RRRR-MM-DD.json`.
 2. Soubor přeneste do druhého zařízení.
-3. Tam zvolte `Načíst postup ze souboru`, vyberte soubor a potvrďte `Nahradit postup`.
+3. Tam vyberte stejný modul, zvolte `Načíst postup ze souboru`, vyberte soubor a potvrďte `Nahradit postup`.
 
 Načtení postup v zařízení nahradí, neslučuje. Před potvrzením aplikace ukáže oba postupy k porovnání.
 

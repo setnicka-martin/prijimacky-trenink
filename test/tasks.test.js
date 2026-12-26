@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { taskTypes } from '../js/tasks/index.js';
+import { modules } from '../js/modules.js';
 import { createRandom } from './random.js';
+
+const taskTypes = modules.flatMap(module => module.taskTypes);
 
 test('typy mají jedinečné id a název', () => {
   assert.equal(new Set(taskTypes.map(type => type.id)).size, taskTypes.length);

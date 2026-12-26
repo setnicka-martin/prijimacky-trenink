@@ -49,7 +49,7 @@ export function addSeen(seen, key) {
   return [...seen.filter(item => item !== key), key];
 }
 
-// Parametr wrong jsou jen chybné možnosti, s jinými jde o tutéž úlohu.
+// Parametry wrong a choices jsou jen nabídnuté možnosti, s jinými jde o tutéž úlohu.
 function getKey(parameters) {
-  return JSON.stringify({ ...parameters, wrong: undefined });
+  return JSON.stringify({ ...parameters, wrong: undefined, choices: undefined });
 }

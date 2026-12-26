@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createState, exportState, importState, loadState, saveState } from '../js/state.js';
+import {
+  createState, exportState, importState, loadModuleId, loadState, saveModuleId, saveState,
+} from '../js/state.js';
 
 const STATE = {
   version: 2,
@@ -16,6 +18,7 @@ const STATE = {
 };
 
 const STORAGE_KEY = 'prijimacky-trenink-2';
+const CLOCK_KEY = 'prijimacky-trenink-hodiny';
 const FIRST_VERSION_KEY = 'prijimacky-trenink';
 
 function createStorage(items = {}) {
@@ -33,15 +36,15 @@ function change(edit) {
 }
 
 test('export a import vrátí stejný stav', () => {
-  assert.deepEqual(importState(exportState(STATE)), STATE);
-  assert.deepEqual(importState(exportState(createState())), createState());
+  assert.deepEqual(importState(exportState(STATE), 'exams'), STATE);
+  assert.deepEqual(importState(exportState(createState('exams')), 'exams'), createState('exams'));
 });
 
 test('uložení a načtení vrátí stejný stav', () => {
   const storage = createStorage();
-  assert.deepEqual(loadState(storage), createState());
+  assert.deepEqual(loadState(storage, 'exams'), createState('exams'));
   saveState(storage, STATE);
-  assert.deepEqual(loadState(storage), STATE);
+  assert.deepEqual(loadState(storage, 'exams'), STATE);
 });
 
 const firstVersion = {
@@ -54,7 +57,7 @@ const firstVersion = {
 for (const [name, text] of Object.entries(firstVersion)) {
   test(`${name} první verze se nečte ani nemění`, () => {
     const storage = createStorage({ [FIRST_VERSION_KEY]: text });
-    assert.deepEqual(loadState(storage), createState());
+    assert.deepEqual(loadState(storage, 'exams'), createState('exams'));
     saveState(storage, STATE);
     assert.equal(storage.items[FIRST_VERSION_KEY], text);
   });
@@ -87,9 +90,56 @@ const invalid = {
 
 for (const [name, text] of Object.entries(invalid)) {
   test(`neplatný postup: ${name}`, () => {
-    assert.throws(() => importState(text));
+    assert.throws(() => importState(text, 'exams'));
     const storage = createStorage({ [STORAGE_KEY]: text });
-    assert.throws(() => loadState(storage));
+    assert.throws(() => loadState(storage, 'exams'));
     assert.deepEqual(storage.items, { [STORAGE_KEY]: text });
   });
 }
+
+const saved = [
+  ['přijímaček', createState('exams'), STORAGE_KEY, CLOCK_KEY],
+  ['hodin', createState('clock'), CLOCK_KEY, STORAGE_KEY],
+  ['bez modulu', STATE, STORAGE_KEY, CLOCK_KEY],
+];
+
+for (const [name, state, key, otherKey] of saved) {
+  test(`postup ${name} se uloží pod svůj klíč a druhý nezmění`, () => {
+    const storage = createStorage({ [otherKey]: 'beze změny' });
+    saveState(storage, state);
+    assert.deepEqual(storage.items, { [otherKey]: 'beze změny', [key]: exportState(state) });
+  });
+}
+
+test('postup bez modulu patří přijímačkám a modul se mu nedoplní', () => {
+  assert.equal('module' in importState(JSON.stringify(STATE), 'exams'), false);
+  assert.throws(() => importState(JSON.stringify(STATE), 'clock'), { isOtherModule: true });
+});
+
+for (const [moduleId, otherId] of [['exams', 'clock'], ['clock', 'exams']]) {
+  test(`postup modulu ${otherId} se v modulu ${moduleId} odmítne`, () => {
+    const text = exportState(createState(otherId));
+    assert.throws(() => importState(text, moduleId), { message: 'Postup jiného modulu', isOtherModule: true });
+  });
+}
+
+test('poškozený postup jiného modulu je neplatný, ne z jiného modulu', () => {
+  const text = change(state => {
+    state.module = 'clock';
+    delete state.seen;
+  });
+  assert.throws(() => importState(text, 'exams'), error => {
+    assert.equal(error.message, 'Neplatný postup');
+    assert.equal(error.isOtherModule, undefined);
+    return true;
+  });
+});
+
+test('vybraný modul: uložený výběr, jinak přijímačky podle dosavadního postupu', () => {
+  assert.equal(loadModuleId(createStorage()), null);
+  assert.equal(loadModuleId(createStorage({ [STORAGE_KEY]: exportState(STATE) })), 'exams');
+  assert.equal(loadModuleId(createStorage({ [STORAGE_KEY]: 'poškozeno' })), 'exams');
+  const storage = createStorage({ [STORAGE_KEY]: exportState(STATE) });
+  saveModuleId(storage, 'clock');
+  assert.equal(loadModuleId(storage), 'clock');
+});

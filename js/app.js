@@ -6,7 +6,7 @@ import {
   applyLesson, canRaise, dayStreak, getTypeStars, hasColorEverywhere, isDue, isUnlocked, masterRank, toDateKey,
 } from './progress.js';
 import { modules } from './modules.js';
-import { exportState, importState, loadState, saveState } from './state.js';
+import { exportState, importState, loadModuleId, loadState, saveModuleId, saveState } from './state.js';
 import { formatNumber, plural } from './tasks/helpers.js';
 
 const COLOR_NAMES = ['zatím nezískaná', 'bronzová', 'stříbrná', 'zlatá'];
@@ -17,22 +17,45 @@ const MASTER_NAMES = ['', 'Mistr', 'Stříbrný mistr', 'Zlatý mistr'];
 const CALCULATION = /(\(?\d[\d\u00a0]*\)?(?: [+−·:=] \(?\d[\d\u00a0]*\)?)+(?: =$)?\S*)/;
 
 const main = document.querySelector('main');
-const module = modules[0];
-// Postup z úložiště, null, když nejde přečíst. Jiné okno ho může změnit, před každým použitím se proto načte znovu.
+// Vybraný modul, null před prvním výběrem.
+let module = modules.find(({ id }) => id === loadModuleId(localStorage)) ?? null;
+// Postup vybraného modulu z úložiště, null, když nejde přečíst. Jiné okno ho může změnit, před každým použitím se proto načte znovu.
 let state = null;
 // Probíhající lekce, mimo ni null.
 let lesson = null;
 
-showOverview();
+if (module) showOverview();
+else showModuleChoice();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
 
 // ---------- Obrazovky ----------
+
+function showModuleChoice() {
+  show('modules', element('h1', {}, 'Co chceš trénovat?'), ...createModuleButtons());
+}
+
+function showSettings() {
+  show('settings', backButton(), element('h1', {}, 'Nastavení'), element('h2', {}, 'Co chceš trénovat?'), ...createModuleButtons());
+}
+
+function createModuleButtons() {
+  return modules.map(item => {
+    const node = button(item.title, () => {
+      saveModuleId(localStorage, item.id);
+      module = item;
+      showOverview();
+    });
+    if (item === module) node.append(element('span', { className: 'note' }, 'Právě vybráno'));
+    return node;
+  });
+}
 
 function showLoadError() {
   show('error',
     element('h1', {}, 'Uložený postup nejde přečíst'),
     element('p', {}, 'Postup v tomto zařízení je poškozený. Aplikace ho nechala beze změny.'),
-    ...createImport());
+    ...createImport(),
+    button('Nastavení', showSettings));
 }
 
 function showOverview() {
@@ -47,7 +70,8 @@ function showOverview() {
     ...createRepetition(today),
     element('div', { className: 'cards' }, ...module.taskTypes.map(createCard)),
     button('Uložit postup do souboru', downloadProgress),
-    ...createImport());
+    ...createImport(),
+    button('Nastavení', showSettings));
 }
 
 // Hvězdy, které jde ručně zvýšit na vyšší barvu, po řádcích podle obtížnosti.
@@ -192,15 +216,24 @@ function createNumberQuestion(question, index) {
 function createChoiceQuestion(question, index) {
   const inputs = question.choices.map(choice =>
     element('input', { type: 'radio', name: `answer-${index}`, value: choice }));
-  const block = element('fieldset', { className: 'question' },
+  const block = element('fieldset', { className: question.pictures ? 'question pictures' : 'question' },
     element('legend', {}, ...createText(question.label)),
     ...question.choices.map((choice, i) =>
-      element('label', { className: 'choice' }, inputs[i], formatChoice(question, choice))));
+      createChoice(question, choice, inputs[i])));
   return { block, inputs, read: () => inputs.find(input => input.checked)?.value ?? null };
 }
 
-function formatChoice({ choices }, choice) {
-  return choices.length > 2 ? `${'ABCDE'[choices.indexOf(choice)]}) ${choice}` : choice;
+function createChoice(question, choice, input) {
+  const node = element('label', { className: 'choice' }, input, formatChoice(question, choice));
+  // Obrázek je vlastní SVG z generátoru, ne cizí vstup.
+  if (question.pictures) node.insertAdjacentHTML('beforeend', question.pictures[question.choices.indexOf(choice)]);
+  return node;
+}
+
+function formatChoice({ choices, pictures }, choice) {
+  const letter = 'ABCDE'[choices.indexOf(choice)];
+  if (pictures) return `${letter})`;
+  return choices.length > 2 ? `${letter}) ${choice}` : choice;
 }
 
 function formatAnswer(question) {
@@ -210,6 +243,9 @@ function formatAnswer(question) {
 
 function showResult(task, isCorrect, progress) {
   if (!readState()) return;
+  const { choices } = lesson.queue[0].parameters;
+  // V opravném kole mají možnosti jiné pořadí.
+  if (!isCorrect && choices) choices.push(choices.shift());
   lesson = answerLesson(lesson, isCorrect);
   progress.textContent = describeLesson(lesson);
   const solution = element('div', { className: 'panel' },
@@ -282,9 +318,11 @@ function createImport() {
   const message = element('p', { className: 'bad', role: 'alert' });
   input.addEventListener('change', async () => {
     try {
-      showImport(importState(await input.files[0].text()));
-    } catch {
-      message.textContent = 'Soubor neobsahuje platný postup, nic se nezměnilo.';
+      showImport(importState(await input.files[0].text(), module.id));
+    } catch (error) {
+      message.textContent = error.isOtherModule
+        ? 'Soubor obsahuje postup jiného modulu, nic se nezměnilo.'
+        : 'Soubor neobsahuje platný postup, nic se nezměnilo.';
       // Jinak by nešlo vybrat znovu stejný soubor.
       input.value = '';
     }
@@ -321,7 +359,7 @@ function describeState(described) {
 // Načte postup z úložiště. Když nejde přečíst, ukáže to a vrátí false.
 function readState() {
   try {
-    state = loadState(localStorage);
+    state = loadState(localStorage, module.id);
     return true;
   } catch {
     state = null;
