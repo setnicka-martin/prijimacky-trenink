@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto';
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = 4173;
+// Port podle složky: testy dvou worktree běží naráz a každý proces Playwrightu dojde ke stejnému číslu.
+const PORT = 20000 + createHash('sha256').update(import.meta.dirname.toLowerCase()).digest().readUInt32BE() % 10000;
 const URL = `http://127.0.0.1:${PORT}/prijimacky-trenink/`;
 
 export default defineConfig({
