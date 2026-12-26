@@ -85,3 +85,29 @@ test('chyba ukáže výsledek a postup, opuštěná lekce hvězdu ani řadu nezm
   expect(saved.stars['practice-8'][0]).toEqual(star(1, '2027-01-10'));
   expect(saved.days).toEqual({});
 });
+
+test('téma nezvládnuté po prvním opravném kole jde přeskočit a zůstane zvýrazněné', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Další lekce' }).click();
+  await completeLesson(page, [true, true, false, false]);
+  await page.getByRole('button', { name: 'Toto téma nezvládám, pokračovat na jiných tématech' }).click();
+  await expect(page.getByRole('heading', { name: 'Cvičný typ 2' })).toBeVisible();
+  await backToOverview(page);
+  await expect(page.getByRole('button', { name: 'Cvičný typ 1' })).toContainText('Přeskočeno: Lehká');
+  await expect(page.getByText('Řada: 0 dní')).toBeVisible();
+});
+
+test('rozdělaná lekce po obnovení stránky pokračuje stejnou úlohou', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Další lekce' }).click();
+  await answer(page, true);
+  await page.getByRole('button', { name: 'Další úloha' }).click();
+  const text = await page.getByText(/^Cvičná úloha/).textContent();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Cvičný typ 1' })).toContainText('Rozdělaná lekce: Lehká');
+  await page.getByRole('button', { name: 'Další lekce' }).click();
+  await expect(page.getByText('Splněno 1 ze 3 · zbývají 2 · zodpovězeno 1')).toBeVisible();
+  await expect(page.getByText(/^Cvičná úloha/)).toHaveText(text);
+  await completeLesson(page, [true, true]);
+  await expect(page.getByRole('heading', { name: 'Lekce je splněná!' })).toBeVisible();
+});

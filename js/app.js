@@ -1,9 +1,10 @@
 // Obrazovky a obsluha tlačítek. Jediné místo, které sahá na stránku, úložiště, čas a náhodu.
 import {
-  LESSON_SIZE, addSeen, answerLesson, chooseNext, createLesson, describeLesson, drawParameters,
+  LESSON_SIZE, PARAMETERS_VERSION, addSeen, answerLesson, chooseNext, createLesson, describeLesson, drawParameters, findUnfinished,
+  hasFailedRepair, removeUnfinished,
 } from './lesson.js';
 import {
-  applyLesson, canRaise, dayStreak, getTypeStars, hasColorEverywhere, isDue, isUnlocked, masterRank, toDateKey,
+  applyLesson, canRaise, dayStreak, getTypeStars, hasColorEverywhere, isDue, isUnlocked, masterRank, skipLesson, toDateKey,
 } from './progress.js';
 import { modules } from './modules.js';
 import { exportState, getSchedule, importState, loadModuleId, loadState, saveModuleId, saveState } from './state.js';
@@ -111,6 +112,8 @@ function showOverview() {
     element('h1', {}, module.heading),
     element('p', {}, `Řada: ${streak} ${plural(streak, 'den', 'dny', 'dní')}`),
     button('Další lekce', startNextLesson, 'primary'),
+    ...(chooseNext(state.stars, typeIds, today, Math.random) ? []
+      : [element('p', {}, 'Další lekce bude zítra. Přeskočenou jde spustit výběrem tématu.')]),
     ...createRepetition(today),
     element('div', { className: 'cards' }, ...taskTypes.map(createCard)),
     button('Uložit postup do souboru', downloadProgress),
@@ -135,11 +138,18 @@ function createRepetition(today) {
 function createCard(type) {
   const typeStars = getTypeStars(state.stars, type.id);
   const rank = masterRank(typeStars);
-  const card = button('', () => showLevels(type));
+  const card = button('', () => showLevels(type), typeStars.some(star => star.skipped) ? 'skipped' : '');
+  const today = getToday();
+  const createNote = (title, isIncluded) => {
+    const names = module.levelNames.filter((name, level) => isIncluded(level));
+    return names.length > 0 ? [element('span', { className: 'note' }, `${title}: ${names.join(', ')}`)] : [];
+  };
   card.append(
     element('span', { className: 'name' }, type.title),
     element('span', {}, ...typeStars.map((star, level) => createStar(star, level))),
-    ...(rank > 0 ? [element('span', { className: 'master' }, MASTER_NAMES[rank])] : []));
+    ...(rank > 0 ? [element('span', { className: 'master' }, MASTER_NAMES[rank])] : []),
+    ...createNote('Přeskočeno', level => typeStars[level].skipped),
+    ...createNote('Rozdělaná lekce', level => findUnfinished(getLessons(), type.id, level, today)));
   return card;
 }
 
@@ -151,12 +161,17 @@ function showLevels(type) {
     backButton(),
     element('h1', {}, type.title),
     ...typeStars.map((star, level) => {
-      const item = button('', () => startLesson(type, level, false));
+      const item = button('', () => {
+        if (readState()) startLesson(type, level, false);
+      }, star.skipped ? 'skipped' : '');
+      const unfinished = findUnfinished(getLessons(), type.id, level, today);
       item.disabled = !isUnlocked(typeStars, level);
       item.append(
         element('span', { className: 'name' }, module.levelNames[level]),
         element('span', {}, createStar(star, level)),
-        element('span', { className: 'note' }, describeStar(type, level, today)));
+        element('span', { className: 'note' }, describeStar(type, level, today)),
+        ...(star.skipped ? [element('span', { className: 'note' }, 'Přeskočeno')] : []),
+        ...(unfinished ? [element('span', { className: 'note' }, `Rozdělaná lekce: ${describeLesson(unfinished)}`)] : []));
       return item;
     }));
 }
@@ -179,14 +194,60 @@ function describeStar(type, level, today) {
 
 function startNextLesson() {
   if (!readState()) return;
-  const { typeId, level } = chooseNext(state.stars, typeIds, getToday(), Math.random);
+  const next = chooseNext(state.stars, typeIds, getToday(), Math.random);
+  if (!next) {
+    showOverview();
+    return;
+  }
+  const { typeId, level } = next;
   startLesson(taskTypes.find(type => type.id === typeId), level, true);
 }
 
 // isNext = lekce z tlačítka Další lekce, počítá se do řady vždy.
 function startLesson(type, level, isNext) {
-  lesson = { ...createLesson(), type, level, isNext };
+  const unfinished = findUnfinished(getLessons(), type.id, level, getToday());
+  lesson = unfinished && canBuild(type, unfinished)
+    ? { ...unfinished, type, isNext: isNext || unfinished.isNext }
+    : { ...createLesson(), type, level, isNext };
   showTask();
+}
+
+// Pojistka pro změnu generátoru bez nového čísla verze: úloha, která nejde sestavit, lekci nezablokuje.
+function canBuild(type, { level, queue }) {
+  try {
+    for (const task of queue) if (task) type.build(level, task.parameters);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function getLessons() {
+  return state.lessons ?? [];
+}
+
+// Zapíše do postupu rozdělanou lekci. Lekce bez odpovědi se neukládá.
+function keepUnfinished() {
+  const { type, level, isNext, queue, answered, repairEnd } = lesson;
+  if (answered === 0) return;
+  const today = getToday();
+  state.lessons = [...removeUnfinished(getLessons(), type.id, level, today),
+    { typeId: type.id, level, isNext, queue, answered, repairEnd, day: today, parametersVersion: PARAMETERS_VERSION }];
+}
+
+// Volba přeskočit: po prvním opravném kole s chybou, u dříve přeskočeného tématu hned v každé obtížnosti.
+function createSkipButton() {
+  const { type, level } = lesson;
+  if (!hasFailedRepair(lesson) && !getTypeStars(state.stars, type.id).some(star => star.skipped)) return [];
+  return [button('Toto téma nezvládám, pokračovat na jiných tématech', () => {
+    if (!readState()) return;
+    const today = getToday();
+    const hasMistake = lesson.answered > LESSON_SIZE - lesson.queue.length;
+    state.stars[type.id] = skipLesson(state.stars, typeIds, type.id, level, hasMistake, today);
+    state.lessons = removeUnfinished(getLessons(), type.id, level, today);
+    saveState(localStorage, state);
+    startNextLesson();
+  })];
 }
 
 function showTask() {
@@ -200,20 +261,22 @@ function showTask() {
   const seen = state.seen[type.id] ?? [[], [], []];
   queue[0] ??= drawParameters(type, level, seen[level], Math.random, events);
   state.seen[type.id] = seen.map((keys, i) => (i === level ? addSeen(keys, queue[0].key) : keys));
+  keepUnfinished();
   saveState(localStorage, state);
 
   const task = type.build(level, queue[0].parameters);
   const progress = element('p', { className: 'note' }, describeLesson(lesson));
   const questions = task.questions.map(createQuestion);
   const submit = element('button', { type: 'submit', className: 'primary', disabled: true }, 'Zkontrolovat');
+  const actions = element('div', {}, submit, ...createSkipButton());
   const form = element('form', { noValidate: true, autocomplete: 'off' },
-    ...questions.map(question => question.block), submit);
+    ...questions.map(question => question.block), actions);
   form.addEventListener('input', () => {
     submit.disabled = questions.some(question => question.read() === null);
   });
   form.addEventListener('submit', event => {
     event.preventDefault();
-    submit.remove();
+    actions.remove();
     const results = questions.map(question => question.showResult());
     showResult(task, results.every(Boolean), progress);
   });
@@ -297,6 +360,10 @@ function showResult(task, isCorrect, progress) {
   if (!isCorrect && choices) choices.push(choices.shift());
   lesson = answerLesson(lesson, isCorrect);
   progress.textContent = describeLesson(lesson);
+  if (lesson.queue.length > 0) {
+    keepUnfinished();
+    saveState(localStorage, state);
+  }
   const solution = element('div', { className: 'panel' },
     element('h2', {}, 'Postup řešení'),
     element('ul', { className: 'solution' }, ...task.solution.map(step => element('li', {}, ...createText(step)))));
@@ -309,6 +376,7 @@ function showResult(task, isCorrect, progress) {
       ...(isCorrect ? [] : [element('p', {}, 'Úloha se na konci lekce vrátí.')]),
       solution,
       button('Další úloha', showTask, 'primary'),
+      ...createSkipButton(),
     ]));
   main.append(result);
   result.scrollIntoView({ block: 'nearest' });
@@ -322,6 +390,7 @@ function finishLesson() {
   const couldRaise = canRaise(state.stars, typeIds, type.id, level, today);
   const after = applyLesson(state.stars, typeIds, type.id, level, answered > LESSON_SIZE, today);
   state.stars[type.id] = after;
+  state.lessons = removeUnfinished(getLessons(), type.id, level, today);
   if (isNext || isDue(before[level], today)) state.days[today] = (state.days[today] ?? 0) + 1;
   saveState(localStorage, state);
 

@@ -48,6 +48,7 @@ export function canRaise(stars, typeIds, typeId, level, today) {
 // Vrátí nové hvězdy tématu po dokončené lekci.
 export function applyLesson(stars, typeIds, typeId, level, hasMistake, today) {
   const typeStars = getTypeStars(stars, typeId).map(star => ({ ...star }));
+  delete typeStars[level].skipped;
   if (!canRaise(stars, typeIds, typeId, level, today)) return typeStars;
 
   const star = typeStars[level];
@@ -62,6 +63,16 @@ export function applyLesson(stars, typeIds, typeId, level, hasMistake, today) {
       if (canRaise(stars, typeIds, typeId, easier, today)) raiseColor(typeStars[easier], today);
     }
   }
+  return typeStars;
+}
+
+// Vrátí nové hvězdy tématu po přeskočení lekce. Datum přeskočení zmizí, až když je lekce splněná.
+// Po chybě jde vyšší barva získat až zítra, stejně jako po lekci dokončené s chybou.
+export function skipLesson(stars, typeIds, typeId, level, hasMistake, today) {
+  const typeStars = getTypeStars(stars, typeId).map(star => ({ ...star }));
+  const star = typeStars[level];
+  star.skipped = today;
+  if (hasMistake && star.color > 0 && canRaise(stars, typeIds, typeId, level, today)) star.from = addDays(today, 1);
   return typeStars;
 }
 

@@ -47,6 +47,7 @@ export function importState(text, moduleId) {
     && Object.entries(state.days).every(([day, count]) => isDateKey(day) && Number.isInteger(count) && count > 0)
     && isObject(state.seen)
     && Object.values(state.seen).every(isTypeSeen)
+    && (state.lessons === undefined || (Array.isArray(state.lessons) && state.lessons.every(isUnfinishedLesson)))
     && (state.schedule === undefined || isSchedule(state.schedule));
   if (!isValid) throw new Error('Neplatný postup');
   if (getModuleId(state) !== moduleId) {
@@ -77,7 +78,21 @@ function isTypeStars(typeStars) {
 function isStar(star) {
   return isObject(star)
     && isIntegerBetween(star.color, 0, 3)
-    && (star.from === null || isDateKey(star.from));
+    && (star.from === null || isDateKey(star.from))
+    && (star.skipped === undefined || isDateKey(star.skipped));
+}
+
+function isUnfinishedLesson(lesson) {
+  return isObject(lesson)
+    && typeof lesson.typeId === 'string'
+    && isIntegerBetween(lesson.level, 0, 2)
+    && Number.isInteger(lesson.parametersVersion)
+    && typeof lesson.isNext === 'boolean'
+    && Number.isInteger(lesson.answered) && lesson.answered > 0
+    && (lesson.repairEnd === undefined || Number.isInteger(lesson.repairEnd))
+    && isDateKey(lesson.day)
+    && Array.isArray(lesson.queue) && isIntegerBetween(lesson.queue.length, 1, 3)
+    && lesson.queue.every(task => task === null || (isObject(task) && isObject(task.parameters) && typeof task.key === 'string'));
 }
 
 function isTypeSeen(typeSeen) {

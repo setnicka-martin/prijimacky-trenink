@@ -92,6 +92,10 @@ button.primary {
   text-align: center;
 }
 
+button.skipped {
+  border: 2px solid var(--accent);
+}
+
 button.back {
   width: auto;
   border-color: transparent;

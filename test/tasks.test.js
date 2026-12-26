@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { DEFAULT_SCHEDULE, parseSchedule } from '../js/schedule.js';
 import { modules } from '../js/modules.js';
+import { PARAMETERS_VERSION } from '../js/lesson.js';
 import { createRandom } from './random.js';
 
 const events = parseSchedule(DEFAULT_SCHEDULE);
@@ -20,6 +22,21 @@ for (const type of taskTypes) {
     });
   }
 }
+
+test('změněné úlohy mají nové číslo verze parametrů', () => {
+  const random = createRandom(398);
+  const hash = createHash('sha256');
+  for (const type of taskTypes) {
+    for (const level of [0, 1, 2]) {
+      for (let i = 0; i < 200; i++) {
+        const parameters = type.drawParameters(level, random, events);
+        hash.update(JSON.stringify([parameters, type.build(level, parameters)]));
+      }
+    }
+  }
+  assert.deepEqual([PARAMETERS_VERSION, hash.digest('hex').slice(0, 12)], [1, 'd0de7edf55bd'],
+    'Úlohy se změnily: zvyš PARAMETERS_VERSION v js/lesson.js a přepiš tady číslo i otisk.');
+});
 
 function checkTask(task) {
   checkText(task.text);

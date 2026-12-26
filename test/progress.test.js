@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  addDays, applyLesson, canRaise, dayStreak, getTypeStars, isDue, isUnlocked, masterRank, toDateKey,
+  addDays, applyLesson, canRaise, dayStreak, getTypeStars, isDue, isUnlocked, masterRank, skipLesson, toDateKey,
 } from '../js/progress.js';
 
 if (new Date(2027, 0, 1).getTimezoneOffset() !== -60 || new Date(2027, 6, 1).getTimezoneOffset() !== -120) {
@@ -170,4 +170,37 @@ test('vynechaný den řadu přeruší, dnešek bez lekce ne', () => {
 
 test('na den stačí jedna lekce', () => {
   assert.equal(dayStreak({ '2027-01-09': 1, '2027-01-10': 1 }, TODAY), 2);
+});
+
+// Přeskočení lekce tématu a, druhé téma b má ve všech obtížnostech barvu otherColor.
+function skip(typeStars, level, hasMistake, otherColor = 3) {
+  const stars = { a: typeStars, b: [star(otherColor), star(otherColor), star(otherColor)] };
+  return skipLesson(stars, TYPE_IDS, 'a', level, hasMistake, TODAY);
+}
+
+test('přeskočení bez chyby zapíše jen datum', () => {
+  const stars = [star(1, TODAY), star(0), star(0)];
+  assert.deepEqual(skip(stars, 0, false), [{ ...star(1, TODAY), skipped: TODAY }, star(0), star(0)]);
+  assert.deepEqual(stars, [star(1, TODAY), star(0), star(0)]);
+});
+
+test('přeskočení s chybou posune na zítřek jen vyšší barvu, kterou šlo právě teď získat', () => {
+  const skipped = { skipped: TODAY };
+  assert.deepEqual(skip([star(1, TODAY), star(0), star(0)], 0, true)[0], { ...star(1, '2027-01-11'), ...skipped });
+  assert.deepEqual(skip([star(0), star(0), star(0)], 0, true)[0], { ...star(0), ...skipped });
+  assert.deepEqual(skip([star(1, '2027-01-17'), star(0), star(0)], 0, true)[0], { ...star(1, '2027-01-17'), ...skipped });
+  assert.deepEqual(skip([star(1, TODAY), star(0), star(0)], 0, true, 0)[0], { ...star(1, TODAY), ...skipped });
+  assert.deepEqual(skip([star(3), star(0), star(0)], 0, true)[0], { ...star(3), ...skipped });
+});
+
+test('splněná lekce smaže datum přeskočení, i když se barva nezvýší', () => {
+  for (const [color, from] of [[0, null], [1, '2027-01-17'], [3, null]]) {
+    const [after] = finish([{ ...star(color, from), skipped: TODAY }, star(0), star(0)], 0, false);
+    assert.equal('skipped' in after, false);
+  }
+});
+
+test('potvrzení těžší hvězdy datum přeskočení lehčí nesmaže', () => {
+  const stars = [{ ...star(1, TODAY), skipped: TODAY }, star(1, TODAY), star(0)];
+  assert.deepEqual(finish(stars, 1, false)[0], { ...star(2, '2027-01-31'), skipped: TODAY });
 });

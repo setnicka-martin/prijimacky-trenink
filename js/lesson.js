@@ -4,6 +4,8 @@ import { pick, plural } from './tasks/helpers.js';
 
 export const LESSON_SIZE = 3;
 const DRAW_ATTEMPTS = 5000;
+// Zvyš při každé změně parametrů úloh nebo jejich významu. Lekce rozdělaná s jiným číslem začne znovu.
+export const PARAMETERS_VERSION = 1;
 
 // Fronta úloh, null je úloha, která se vylosuje až při zobrazení.
 export function createLesson() {
@@ -13,7 +15,27 @@ export function createLesson() {
 // Správná úloha z fronty vypadne, chybná jde na konec. Prázdná fronta = hotová lekce.
 export function answerLesson(lesson, isCorrect) {
   const [task, ...rest] = lesson.queue;
-  return { ...lesson, queue: isCorrect ? rest : [...rest, task], answered: lesson.answered + 1 };
+  const queue = isCorrect ? rest : [...rest, task];
+  const answered = lesson.answered + 1;
+  // Po prvních třech odpovědích jsou ve frontě právě úlohy prvního opravného kola.
+  const repairEnd = answered === LESSON_SIZE ? answered + queue.length : lesson.repairEnd;
+  return { ...lesson, queue, answered, repairEnd };
+}
+
+// Zůstala po prvním opravném kole aspoň jedna úloha chybně?
+export function hasFailedRepair({ queue, answered, repairEnd }) {
+  return queue.length > 0 && answered >= repairEnd;
+}
+
+// Rozdělaná lekce platí jen v den posledního uložení a se stejnou verzí parametrů.
+export function findUnfinished(lessons, typeId, level, today) {
+  return lessons.find(lesson => lesson.typeId === typeId && lesson.level === level
+    && lesson.day === today && lesson.parametersVersion === PARAMETERS_VERSION);
+}
+
+// Odebere rozdělanou lekci a s ní všechny z jiných dnů.
+export function removeUnfinished(lessons, typeId, level, today) {
+  return lessons.filter(lesson => lesson.day === today && !(lesson.typeId === typeId && lesson.level === level));
 }
 
 export function describeLesson({ queue, answered }) {
@@ -21,14 +43,16 @@ export function describeLesson({ queue, answered }) {
   return `Splněno ${LESSON_SIZE - left} ze ${LESSON_SIZE} · ${plural(left, 'zbývá', 'zbývají', 'zbývá')} ${left} · zodpovězeno ${answered}`;
 }
 
-// Téma a obtížnost pro tlačítko Další lekce.
+// Téma a obtížnost pro tlačítko Další lekce, undefined, když jsou dnes přeskočená všechna témata.
 export function chooseNext(stars, typeIds, today, random) {
   const all = [0, 1, 2].flatMap(level => typeIds.map(typeId => ({ typeId, level })));
   const getStar = ({ typeId, level }) => getTypeStars(stars, typeId)[level];
   const lowest = Math.min(...all.map(item => getStar(item).color));
-  const next = all.find(item => getStar(item).color === lowest && isDue(getStar(item), today));
+  // Přeskočená lekce vyřadí na ten den celé téma, ve všech obtížnostech.
+  const offered = all.filter(({ typeId }) => !getTypeStars(stars, typeId).some(star => star.skipped === today));
+  const next = offered.find(item => getStar(item).color === lowest && isDue(getStar(item), today));
   // Lekce hvězdu nezmění, vyšší barva se tak nerozdá mimo pořadí.
-  return next ?? pick(random, all.filter(({ typeId, level }) => !canRaise(stars, typeIds, typeId, level, today)));
+  return next ?? pick(random, offered.filter(({ typeId, level }) => !canRaise(stars, typeIds, typeId, level, today)));
 }
 
 // Vylosuje úlohu, která ještě nebyla. Když žádná nepřijde, vrátí z vylosovaných tu nejdávnější.

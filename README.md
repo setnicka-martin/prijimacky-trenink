@@ -9,6 +9,7 @@ Trénink s generovanými úlohami ve třech obtížnostech. Má dva moduly:
 
 - Modul se vybírá při prvním spuštění a dá se změnit v `Nastavení`. Každý má vlastní hvězdy a řadu dnů.
 - Cvičí se po lekcích o 3 úlohách. Chybná úloha se vrací, dokud není správně.
+- Rozdělanou lekci jde dokončit týž den. Téma, které dítě nezvládá, jde přeskočit, `Další lekce` ho nabídne zase až další den.
 - Za lekce jsou bronzové, stříbrné a zlaté hvězdy a řada dnů.
 - Funguje offline a bez účtu, nic neodesílá.
 - Je určená pro Chrome na Androidu a na počítači.

@@ -17,6 +17,11 @@ const STATE = {
   seen: { 'neznamy-typ': [['{"a":1}', '{"a":2}'], ['{"b":[1,2]}'], []] },
 };
 
+const LESSON = {
+  typeId: 'neznamy-typ', level: 0, isNext: true, day: '2027-01-10', parametersVersion: 1,
+  queue: [{ parameters: { a: 1 }, key: '{"a":1}' }, null], answered: 4, repairEnd: 5,
+};
+
 const STORAGE_KEY = 'prijimacky-trenink-2';
 const CLOCK_KEY = 'prijimacky-trenink-hodiny';
 const FIRST_VERSION_KEY = 'prijimacky-trenink';
@@ -38,6 +43,16 @@ function change(edit) {
 test('export a import vrátí stejný stav', () => {
   assert.deepEqual(importState(exportState(STATE), 'exams'), STATE);
   assert.deepEqual(importState(exportState(createState('exams')), 'exams'), createState('exams'));
+});
+
+test('export a import zachová přeskočení a rozdělané lekce', () => {
+  const state = structuredClone(STATE);
+  state.stars['neznamy-typ'][0].skipped = '2027-01-10';
+  const { repairEnd, ...withoutRepair } = LESSON;
+  state.lessons = [LESSON, withoutRepair];
+  assert.deepEqual(importState(exportState(state), 'exams'), state);
+  state.lessons = [];
+  assert.deepEqual(importState(exportState(state), 'exams'), state);
 });
 
 test('uložení a načtení vrátí stejný stav', () => {
@@ -86,6 +101,21 @@ const invalid = {
   'historie dvou obtížností': change(state => { state.seen['neznamy-typ'].pop(); }),
   'historie obtížnosti není pole': change(state => { state.seen['neznamy-typ'][1] = {}; }),
   'úloha v historii není text': change(state => { state.seen['neznamy-typ'][0][1] = 2; }),
+  'přeskočení není datum': change((state, stars) => { stars[0].skipped = true; }),
+  'rozdělané lekce nejsou pole': change(state => { state.lessons = {}; }),
+  ...Object.fromEntries(Object.entries({
+    'bez tématu': { typeId: undefined },
+    'obtížnost 3': { level: 3 },
+    'bez verze parametrů': { parametersVersion: undefined },
+    'isNext není ano/ne': { isNext: 1 },
+    'bez odpovědi': { answered: 0 },
+    'konec opravného kola jako text': { repairEnd: '5' },
+    'neexistující den': { day: '2027-02-30' },
+    'prázdná fronta': { queue: [] },
+    'čtyři úlohy': { queue: [null, null, null, null] },
+    'úloha bez parametrů': { queue: [{ key: 'x' }] },
+    'úloha bez klíče': { queue: [{ parameters: {} }] },
+  }).map(([name, edit]) => [`rozdělaná lekce: ${name}`, change(state => { state.lessons = [{ ...LESSON, ...edit }]; })])),
 };
 
 for (const [name, text] of Object.entries(invalid)) {
