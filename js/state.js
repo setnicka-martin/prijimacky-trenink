@@ -1,4 +1,5 @@
 // Uložený postup: načtení, uložení a přenos souborem.
+import { FIRST_ATTEMPTS_KEPT } from './lesson.js';
 import { DEFAULT_SCHEDULE, parseSchedule } from './schedule.js';
 import { FIGURES, HAIR_COLORS } from './wardrobe.js';
 
@@ -51,7 +52,11 @@ export function importState(text, moduleId) {
     && (state.lessons === undefined || (Array.isArray(state.lessons) && state.lessons.every(isUnfinishedLesson)))
     && (state.schedule === undefined || isSchedule(state.schedule))
     && (state.money === undefined || (Number.isInteger(state.money) && state.money >= 0))
-    && (state.wardrobe === undefined || isWardrobe(state.wardrobe));
+    && (state.wardrobe === undefined || isWardrobe(state.wardrobe))
+    && (state.firstAttempts === undefined
+      || (isObject(state.firstAttempts) && Object.values(state.firstAttempts).every(isTypeFirstAttempts)))
+    && (state.finishedLessons === undefined
+      || (isObject(state.finishedLessons) && Object.values(state.finishedLessons).every(isTypeFinishedLessons)));
   if (!isValid) throw new Error('Neplatný postup');
   if (getModuleId(state) !== moduleId) {
     throw Object.assign(new Error('Postup jiného modulu'), { isOtherModule: true });
@@ -115,6 +120,16 @@ function isUnfinishedLesson(lesson) {
 function isTypeSeen(typeSeen) {
   return Array.isArray(typeSeen) && typeSeen.length === 3
     && typeSeen.every(keys => Array.isArray(keys) && keys.every(key => typeof key === 'string'));
+}
+
+function isTypeFirstAttempts(typeAttempts) {
+  return Array.isArray(typeAttempts) && typeAttempts.length === 3
+    && typeAttempts.every(results => Array.isArray(results) && results.length <= FIRST_ATTEMPTS_KEPT
+      && results.every(isCorrect => typeof isCorrect === 'boolean'));
+}
+
+function isTypeFinishedLessons(counts) {
+  return Array.isArray(counts) && counts.length === 3 && counts.every(count => Number.isInteger(count) && count >= 0);
 }
 
 function isObject(value) {

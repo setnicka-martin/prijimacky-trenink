@@ -4,6 +4,10 @@ import { pick, plural } from './tasks/helpers.js';
 
 export const LESSON_SIZE = 3;
 const DRAW_ATTEMPTS = 5000;
+// Kolik posledních prvních pokusů se pamatuje pro téma a obtížnost.
+export const FIRST_ATTEMPTS_KEPT = 12;
+// Lekce bez výsledků se losuje jako lekce se 3 chybami, jinak by zapadla za lekcemi, které už chyby mají.
+const WEIGHT_WITHOUT_RESULTS = 4;
 // Zvyš při každé změně parametrů úloh nebo jejich významu. Lekce rozdělaná s jiným číslem začne znovu.
 export const PARAMETERS_VERSION = 1;
 
@@ -44,15 +48,35 @@ export function describeLesson({ queue, answered }) {
 }
 
 // Téma a obtížnost pro tlačítko Další lekce, undefined, když jsou dnes přeskočená všechna témata.
-export function chooseNext(stars, typeIds, today, random) {
+export function chooseNext(stars, firstAttempts, typeIds, today, random) {
   const all = [0, 1, 2].flatMap(level => typeIds.map(typeId => ({ typeId, level })));
   const getStar = ({ typeId, level }) => getTypeStars(stars, typeId)[level];
   const lowest = Math.min(...all.map(item => getStar(item).color));
   // Přeskočená lekce vyřadí na ten den celé téma, ve všech obtížnostech.
   const offered = all.filter(({ typeId }) => !getTypeStars(stars, typeId).some(star => star.skipped === today));
   const next = offered.find(item => getStar(item).color === lowest && isDue(getStar(item), today));
+  if (next) return next;
   // Lekce hvězdu nezmění, vyšší barva se tak nerozdá mimo pořadí.
-  return next ?? pick(random, offered.filter(({ typeId, level }) => !canRaise(stars, typeIds, typeId, level, today)));
+  const candidates = offered.filter(({ typeId, level }) => !canRaise(stars, typeIds, typeId, level, today));
+  // Každá lekce je v seznamu tolikrát, kolik je její váha.
+  return pick(random, candidates.flatMap(item => Array(getWeight(firstAttempts[item.typeId]?.[item.level] ?? [])).fill(item)));
+}
+
+function getWeight(results) {
+  return results.length === 0 ? WEIGHT_WITHOUT_RESULTS : 1 + results.filter(isCorrect => !isCorrect).length;
+}
+
+export function addFirstAttempt(firstAttempts, typeId, level, isCorrect) {
+  const typeAttempts = firstAttempts[typeId] ?? [[], [], []];
+  return {
+    ...firstAttempts,
+    [typeId]: typeAttempts.map((results, i) => (i === level ? [...results, isCorrect].slice(-FIRST_ATTEMPTS_KEPT) : results)),
+  };
+}
+
+export function addFinishedLesson(finishedLessons, typeId, level) {
+  const counts = finishedLessons[typeId] ?? [0, 0, 0];
+  return { ...finishedLessons, [typeId]: counts.map((count, i) => (i === level ? count + 1 : count)) };
 }
 
 // Vylosuje úlohu, která ještě nebyla. Když žádná nepřijde, vrátí z vylosovaných tu nejdávnější.

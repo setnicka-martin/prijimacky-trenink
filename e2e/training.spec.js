@@ -38,7 +38,15 @@ test('první lekce s chybou vrátí chybnou úlohu a dá bronzovou hvězdu', asy
   await expect(page.getByRole('button', { name: 'Cvičný typ 1' }).getByLabel('Lehká: bronzová')).toBeVisible();
   await expect(page.getByLabel('Lehká: bronzová')).toHaveCount(1);
   await expect(page.getByText('Řada: 1 den')).toBeVisible();
-  expect(JSON.parse(await readProgress(page)).days).toEqual({ '2027-01-10': 1 });
+  const state = JSON.parse(await readProgress(page));
+  expect(state.days).toEqual({ '2027-01-10': 1 });
+  expect(state.firstAttempts['practice-1'][0]).toEqual([true, false, true]);
+  expect(state.finishedLessons['practice-1']).toEqual([1, 0, 0]);
+  const card = page.getByRole('button', { name: 'Cvičný typ 1' });
+  await expect(card).toContainText('Lehká: 1 lekce, napoprvé 2 z 3');
+  await card.click();
+  await expect(page.getByRole('button', { name: /^Lehká/ })).toContainText('1 lekce, napoprvé 2 z 3');
+  await expect(page.getByRole('button', { name: /^Střední/ }).getByText('0 lekcí', { exact: true })).toBeVisible();
 });
 
 for (const isChosen of [false, true]) {

@@ -70,6 +70,21 @@ test('postup bez mincí a šatníku projde a má 0 mincí', () => {
   assert.equal(getMoney(state), 0);
 });
 
+test('export a import zachová první pokusy a počty splněných lekcí', () => {
+  const state = {
+    ...structuredClone(STATE),
+    firstAttempts: { 'neznamy-typ': [[true, false], [], Array(12).fill(false)] },
+    finishedLessons: { 'neznamy-typ': [110, 1, 0] },
+  };
+  assert.deepEqual(importState(exportState(state), 'exams'), state);
+});
+
+test('postup bez prvních pokusů a počtů lekcí projde a nic se do něj nedoplní', () => {
+  const state = importState(JSON.stringify(STATE), 'exams');
+  assert.equal('firstAttempts' in state, false);
+  assert.equal('finishedLessons' in state, false);
+});
+
 test('neznámá věc v šatníku projde', () => {
   const state = { ...structuredClone(STATE), wardrobe: { ...WARDROBE, owned: ['neznama-vec'], worn: { neznamy: 'neznama-vec' } } };
   assert.deepEqual(importState(exportState(state), 'exams'), state);
@@ -126,6 +141,19 @@ const invalid = {
   'záporné mince': change(state => { state.money = -1; }),
   'necelé mince': change(state => { state.money = 1.5; }),
   'mince jako text': change(state => { state.money = '10'; }),
+  'první pokusy jako pole': change(state => { state.firstAttempts = []; }),
+  'počty lekcí jako pole': change(state => { state.finishedLessons = []; }),
+  ...Object.fromEntries(Object.entries({
+    'dvě obtížnosti': [[], []],
+    'hodnota 1': [[1], [], []],
+    '13 výsledků': [Array(13).fill(true), [], []],
+  }).map(([name, value]) => [`první pokusy: ${name}`, change(state => { state.firstAttempts = { 'neznamy-typ': value }; })])),
+  ...Object.fromEntries(Object.entries({
+    'dva počty': [1, 0],
+    'záporný počet': [-1, 0, 0],
+    'necelý počet': [1.5, 0, 0],
+    'počet jako text': ['1', 0, 0],
+  }).map(([name, value]) => [`počty lekcí: ${name}`, change(state => { state.finishedLessons = { 'neznamy-typ': value }; })])),
   ...Object.fromEntries(Object.entries({
     'cizí postava': { figure: 'cat' },
     'cizí barva vlasů': { hairColor: 'green' },
