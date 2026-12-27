@@ -1,7 +1,7 @@
 // Obrazovky a obsluha tlačítek. Jediné místo, které sahá na stránku, úložiště, čas a náhodu.
 import {
   LESSON_SIZE, PARAMETERS_VERSION, addFinishedLesson, addFirstAttempt, addSeen, answerLesson, chooseNext, createLesson,
-  describeLesson, drawParameters, findUnfinished, hasFailedRepair, removeUnfinished,
+  describeLesson, drawParameters, findUnfinished, removeUnfinished,
 } from './lesson.js';
 import {
   LESSON_MONEY, applyLesson, canRaise, dayStreak, getStarMoney, getTypeStars, hasColorEverywhere, isDue, isUnlocked, masterRank, skipLesson,
@@ -18,6 +18,8 @@ const NEXT_COLOR_NAMES = ['bronz', 'stříbro', 'zlato'];
 const FIGURE_NAMES = { girl: 'Holka', boy: 'Kluk' };
 const HAIR_NAMES = { blond: 'blond', brown: 'hnědé', black: 'černé', red: 'zrzavé' };
 const MASTER_NAMES = ['', 'Mistr', 'Stříbrný mistr', 'Zlatý mistr'];
+// Prodleva v ms, než tlačítko přeskočení po zobrazení začne reagovat. Druhé z rychlých klepnutí by jinak přeskočilo i další téma.
+const SKIP_DELAY = 500;
 
 // Výpočet v textu úlohy, např. „2 · (5 + 3) = 16“, i s příponou nebo tečkou hned za ním.
 const CALCULATION = /(\(?\d[\d\u00a0]*\)?(?: [+−·:=] \(?\d[\d\u00a0]*\)?)+(?: =$)?\S*)/;
@@ -387,11 +389,11 @@ function keepUnfinished() {
     { typeId: type.id, level, isNext, queue, answered, repairEnd, day: today, parametersVersion: PARAMETERS_VERSION }];
 }
 
-// Volba přeskočit: po prvním opravném kole s chybou, u dříve přeskočeného tématu hned v každé obtížnosti.
 function createSkipButton() {
   const { type, level } = lesson;
-  if (!hasFailedRepair(lesson) && !getTypeStars(state.stars, type.id).some(star => star.skipped)) return [];
-  return [button('Toto téma nezvládám, pokračovat na jiných tématech', () => {
+  const shownAt = performance.now();
+  return button('Teď přeskočit, chci jiné téma', event => {
+    if (event.timeStamp - shownAt < SKIP_DELAY) return;
     if (!readState()) return;
     const today = getToday();
     const hasMistake = lesson.answered > LESSON_SIZE - lesson.queue.length;
@@ -399,7 +401,7 @@ function createSkipButton() {
     state.lessons = removeUnfinished(getLessons(), type.id, level, today);
     saveState(localStorage, state);
     startNextLesson();
-  })];
+  });
 }
 
 function showTask() {
@@ -420,7 +422,7 @@ function showTask() {
   const progress = element('p', { className: 'note' }, describeLesson(lesson));
   const questions = task.questions.map(createQuestion);
   const submit = element('button', { type: 'submit', className: 'primary', disabled: true }, 'Zkontrolovat');
-  const actions = element('div', {}, submit, ...createSkipButton());
+  const actions = element('div', {}, submit, createSkipButton());
   const form = element('form', { noValidate: true, autocomplete: 'off' },
     ...questions.map(question => question.block), actions);
   form.addEventListener('input', () => {
@@ -531,7 +533,7 @@ function showResult(task, isCorrect, progress) {
       ...(isCorrect ? [] : [element('p', {}, 'Úloha se na konci lekce vrátí.')]),
       solution,
       button('Další úloha', showTask, 'primary'),
-      ...createSkipButton(),
+      createSkipButton(),
     ]));
   main.append(result);
   result.scrollIntoView({ block: 'nearest' });

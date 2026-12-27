@@ -9,7 +9,7 @@ Trénink s generovanými úlohami ve třech obtížnostech. Má dva moduly:
 
 - Modul se vybírá při prvním spuštění a dá se změnit v `Nastavení`. Každý má vlastní hvězdy a řadu dnů.
 - Cvičí se po lekcích o 3 úlohách. Chybná úloha se vrací, dokud není správně.
-- Rozdělanou lekci jde dokončit týž den. Téma, které dítě nezvládá, jde přeskočit, `Další lekce` ho nabídne zase až další den.
+- Rozdělanou lekci jde dokončit týž den. Téma jde přeskočit hned od první úlohy, `Další lekce` ho nabídne zase až další den.
 - U každého tématu a obtížnosti je vidět, kolik lekcí dítě splnilo a kolik z posledních 12 úloh mělo správně napoprvé. Počítá se od nuly, lekce splněné ve starší verzi aplikace v počtu nejsou.
 - Když žádná hvězda není na řadě, třeba když jsou všechny zlaté, `Další lekce` losuje a častěji vybírá lekce s více chybami.
 - Za lekce jsou bronzové, stříbrné a zlaté hvězdy a řada dnů.

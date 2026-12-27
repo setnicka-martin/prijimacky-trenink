@@ -94,11 +94,11 @@ test('chyba ukáže výsledek a postup, opuštěná lekce hvězdu ani řadu nezm
   expect(saved.days).toEqual({});
 });
 
-test('téma nezvládnuté po prvním opravném kole jde přeskočit a zůstane zvýrazněné', async ({ page }) => {
+test('téma jde přeskočit hned od první úlohy a zůstane zvýrazněné', async ({ page }) => {
   await page.goto('./');
   await page.getByRole('button', { name: 'Další lekce' }).click();
-  await completeLesson(page, [true, true, false, false]);
-  await page.getByRole('button', { name: 'Toto téma nezvládám, pokračovat na jiných tématech' }).click();
+  await page.clock.fastForward(500);
+  await page.getByRole('button', { name: 'Teď přeskočit, chci jiné téma' }).click();
   await expect(page.getByRole('heading', { name: 'Cvičný typ 2' })).toBeVisible();
   await backToOverview(page);
   await expect(page.getByRole('button', { name: 'Cvičný typ 1' })).toContainText('Přeskočeno: Lehká');
