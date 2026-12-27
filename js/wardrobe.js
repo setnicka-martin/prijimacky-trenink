@@ -9,6 +9,8 @@ export const COIN = `<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12"
 
 export const HAIR_COLORS = { blond: '#f2cf63', brown: '#7a4a2b', black: '#3a3542', red: '#d2602a' };
 
+const SKIN = '#f6cda8';
+
 // Všechny účesy mají nad čelem stejný obrys (CROWN), každá věc na hlavu proto sedne na každý z nich.
 const CROWN = 'M55 88C50 21 150 21 145 88';
 const HAIRSTYLES = {
@@ -134,9 +136,9 @@ export const items = [
   },
 ];
 
-const SKIN = '#f6cda8';
 const ARM = '<path d="M82 116L51 162Q49 175 58 175Q63 174 65 170L80 148Z"/>';
 const LEG = '<path d="M78 172H97V244H69Q68 233 78 231Z"/>';
+const HEAD = `<ellipse cx="100" cy="86" rx="42" ry="40" fill="${SKIN}" ${LINE}/>`;
 
 // worn = id oblečené věci podle druhu, neznámá věc se nekreslí. Hlava překrývá horní okraj oblečení, krk postava nemá.
 export function drawFigure({ figure, hairColor, worn }) {
@@ -149,7 +151,7 @@ export function drawFigure({ figure, hairColor, worn }) {
 <path d="M82 112H118L125 122V178H75V122Z" fill="#fdfdfd" ${LINE}/>
 <path d="M75 172H125V200H102.500L100 190L97.5 200H75Z" fill="#9aa5bd" ${LINE}/>
 ${draw('bottom')}${draw('shoes')}${draw('top')}${draw('extra')}
-<ellipse cx="100" cy="86" rx="42" ry="40" fill="${SKIN}" ${LINE}/>
+${HEAD}
 ${both('<circle cx="84" cy="92" r="4.5" fill="#1d2440"/><circle cx="72" cy="105" r="7" fill="#f09a8c" opacity="0.6"/>')}
 <path d="M90 107Q100 116 110 107" fill="none" ${LINE}/>
 <g fill="${color}" ${LINE}>${front}</g>
