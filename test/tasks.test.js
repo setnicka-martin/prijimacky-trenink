@@ -34,7 +34,7 @@ test('změněné úlohy mají nové číslo verze parametrů', () => {
       }
     }
   }
-  assert.deepEqual([PARAMETERS_VERSION, hash.digest('hex').slice(0, 12)], [1, 'd0de7edf55bd'],
+  assert.deepEqual([PARAMETERS_VERSION, hash.digest('hex').slice(0, 12)], [2, 'c2d28fa35f77'],
     'Úlohy se změnily: zvyš PARAMETERS_VERSION v js/lesson.js a přepiš tady číslo i otisk.');
 });
 

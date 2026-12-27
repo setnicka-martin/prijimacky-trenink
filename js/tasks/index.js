@@ -7,6 +7,11 @@ import * as gridArea from './grid-area.js';
 import * as timeWordProblem from './time-word-problem.js';
 import * as figureSequence from './figure-sequence.js';
 import * as sharedWork from './shared-work.js';
+import * as coinSums from './coin-sums.js';
+import * as directProportion from './direct-proportion.js';
+import * as perimeter from './perimeter.js';
+import * as smallestNumber from './smallest-number.js';
+import * as cubeSolids from './cube-solids.js';
 
 export const taskTypes = [
   orderOfOperations,
@@ -17,4 +22,9 @@ export const taskTypes = [
   timeWordProblem,
   figureSequence,
   sharedWork,
+  coinSums,
+  directProportion,
+  perimeter,
+  smallestNumber,
+  cubeSolids,
 ];

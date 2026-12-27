@@ -2,7 +2,7 @@
 
 Trénink s generovanými úlohami ve třech obtížnostech. Má dva moduly:
 
-- **Přijímačky:** matematika na přijímací zkoušky na osmiletá gymnázia, 8 témat.
+- **Přijímačky:** matematika na přijímací zkoušky na osmiletá gymnázia, 13 témat.
 - **Hodiny:** čtení času, 8 témat: ručičky a digitální hodiny, digitální hodiny a čas slovy, ručičky a čas slovy, čas zlomkem a slovy, činnosti a digitální hodiny, činnosti a ručičky, odpoledne, kolik bude.
 
 **[Spustit aplikaci](https://setnicka-martin.github.io/prijimacky-trenink/)**

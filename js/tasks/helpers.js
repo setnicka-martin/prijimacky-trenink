@@ -36,3 +36,15 @@ export function plural(number, one, few, many) {
   if (number === 1) return one;
   return number >= 2 && number <= 4 ? few : many;
 }
+
+// Generátor tématu, které má v každé obtížnosti víc druhů zadání.
+// kinds je pole podle obtížnosti, v něm má každý druh dvojici draw (vylosuje čísla) a build (složí z nich úlohu).
+export function createGenerator(kinds) {
+  return {
+    drawParameters(level, random) {
+      const kind = pick(random, Object.keys(kinds[level]));
+      return { kind, ...kinds[level][kind].draw(random) };
+    },
+    build: (level, { kind, ...parameters }) => kinds[level][kind].build(parameters),
+  };
+}
