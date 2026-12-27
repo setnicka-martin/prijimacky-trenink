@@ -111,7 +111,6 @@ function isUnfinishedLesson(lesson) {
     && Number.isInteger(lesson.parametersVersion)
     && typeof lesson.isNext === 'boolean'
     && Number.isInteger(lesson.answered) && lesson.answered > 0
-    && (lesson.repairEnd === undefined || Number.isInteger(lesson.repairEnd))
     && isDateKey(lesson.day)
     && Array.isArray(lesson.queue) && isIntegerBetween(lesson.queue.length, 1, 3)
     && lesson.queue.every(task => task === null || (isObject(task) && isObject(task.parameters) && typeof task.key === 'string'));

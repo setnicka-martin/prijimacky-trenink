@@ -20,15 +20,7 @@ export function createLesson() {
 export function answerLesson(lesson, isCorrect) {
   const [task, ...rest] = lesson.queue;
   const queue = isCorrect ? rest : [...rest, task];
-  const answered = lesson.answered + 1;
-  // Po prvních třech odpovědích jsou ve frontě právě úlohy prvního opravného kola.
-  const repairEnd = answered === LESSON_SIZE ? answered + queue.length : lesson.repairEnd;
-  return { ...lesson, queue, answered, repairEnd };
-}
-
-// Zůstala po prvním opravném kole aspoň jedna úloha chybně?
-export function hasFailedRepair({ queue, answered, repairEnd }) {
-  return queue.length > 0 && answered >= repairEnd;
+  return { ...lesson, queue, answered: lesson.answered + 1 };
 }
 
 // Rozdělaná lekce platí jen v den posledního uložení a se stejnou verzí parametrů.

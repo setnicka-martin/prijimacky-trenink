@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   FIRST_ATTEMPTS_KEPT, PARAMETERS_VERSION, addFinishedLesson, addFirstAttempt, addSeen, answerLesson, chooseNext, createLesson,
-  describeLesson, drawParameters, findUnfinished, hasFailedRepair, removeUnfinished,
+  describeLesson, drawParameters, findUnfinished, removeUnfinished,
 } from '../js/lesson.js';
 import { WAIT_DAYS, addDays, applyLesson, canRaise } from '../js/progress.js';
 import { randomInt } from '../js/tasks/helpers.js';
@@ -130,19 +130,6 @@ test('úloha s jinými nabídnutými možnostmi je tatáž úloha', () => {
   assert.notEqual(draw([1, 2], 5).key, draw([1, 2], 6).key);
   assert.deepEqual(draw([1, 2], 5).parameters, { number: 5, choices: [1, 2] });
 });
-
-const repairs = [
-  ['✓✓✗', false], ['✓✓✗✗', true], ['✓✓✗✗✗', true], ['✓✓✗✓', false],
-  ['✗✗✓', false], ['✗✗✓✗', false], ['✗✗✓✗✓', true], ['✗✗✓✓✓', false],
-  ['✗✗✗✗✗', false], ['✗✗✗✓✓✗', true], ['✗✗✗✓✓✓', false],
-];
-
-for (const [answers, expected] of repairs) {
-  test(`po odpovědích ${answers} ${expected ? 'zůstala' : 'nezůstala'} chyba po prvním opravném kole`, () => {
-    const lesson = [...answers].reduce((current, answer) => answerLesson(current, answer === '✓'), createLesson());
-    assert.equal(hasFailedRepair(lesson), expected);
-  });
-}
 
 test('přeskočené téma se ten den nenabídne v žádné obtížnosti, další den ano', () => {
   const stars = createStars(star(2, LATER), star(2, LATER), star(1, TODAY));

@@ -382,11 +382,11 @@ function getLessons() {
 
 // Zapíše do postupu rozdělanou lekci. Lekce bez odpovědi se neukládá.
 function keepUnfinished() {
-  const { type, level, isNext, queue, answered, repairEnd } = lesson;
+  const { type, level, isNext, queue, answered } = lesson;
   if (answered === 0) return;
   const today = getToday();
   state.lessons = [...removeUnfinished(getLessons(), type.id, level, today),
-    { typeId: type.id, level, isNext, queue, answered, repairEnd, day: today, parametersVersion: PARAMETERS_VERSION }];
+    { typeId: type.id, level, isNext, queue, answered, day: today, parametersVersion: PARAMETERS_VERSION }];
 }
 
 function createSkipButton() {

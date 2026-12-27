@@ -19,7 +19,7 @@ const STATE = {
 
 const LESSON = {
   typeId: 'neznamy-typ', level: 0, isNext: true, day: '2027-01-10', parametersVersion: 1,
-  queue: [{ parameters: { a: 1 }, key: '{"a":1}' }, null], answered: 4, repairEnd: 5,
+  queue: [{ parameters: { a: 1 }, key: '{"a":1}' }, null], answered: 4,
 };
 
 const STORAGE_KEY = 'prijimacky-trenink-2';
@@ -48,8 +48,7 @@ test('export a import vrátí stejný stav', () => {
 test('export a import zachová přeskočení a rozdělané lekce', () => {
   const state = structuredClone(STATE);
   state.stars['neznamy-typ'][0].skipped = '2027-01-10';
-  const { repairEnd, ...withoutRepair } = LESSON;
-  state.lessons = [LESSON, withoutRepair];
+  state.lessons = [LESSON];
   assert.deepEqual(importState(exportState(state), 'exams'), state);
   state.lessons = [];
   assert.deepEqual(importState(exportState(state), 'exams'), state);
@@ -172,7 +171,6 @@ const invalid = {
     'bez verze parametrů': { parametersVersion: undefined },
     'isNext není ano/ne': { isNext: 1 },
     'bez odpovědi': { answered: 0 },
-    'konec opravného kola jako text': { repairEnd: '5' },
     'neexistující den': { day: '2027-02-30' },
     'prázdná fronta': { queue: [] },
     'čtyři úlohy': { queue: [null, null, null, null] },
