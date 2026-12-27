@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { backToOverview, completeLesson, readProgress, saveScreenshot, usePracticeTypes } from './helpers.js';
+import { backToOverview, completeLesson, openWithProgress, readProgress, saveScreenshot, usePracticeTypes } from './helpers.js';
 
 const read = async page => JSON.parse(await readProgress(page));
 const money = (scope, text) => scope.getByRole('img', { name: text, exact: true });
@@ -47,4 +47,19 @@ test('lekce vynese mince, věc jde vybrat, koupit a obléknout', async ({ page }
   await expect(money(page.locator('.balance'), '10 mincí')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Čepice Sundat' })).toBeVisible();
   expect(await read(page)).toMatchObject({ money: 10, wardrobe: { figure: 'girl', hairColor: 'red', owned: ['cap'], worn: { head: 'cap' } } });
+});
+
+test('účes jde koupit a vrátit se k účesu zdarma', async ({ page }, testInfo) => {
+  const wardrobe = { figure: 'girl', hairColor: 'red', owned: [], worn: {} };
+  await openWithProgress(page, { version: 2, stars: {}, days: {}, seen: {}, money: 50, wardrobe });
+  await press(page, 'Šatník');
+  await press(page, 'Účesy');
+  await press(page, 'Patka na stranu 40 mincí');
+  await press(page, 'Koupit 40 mincí');
+  await expect(page.getByRole('button', { name: 'Patka na stranu Vybráno' })).toBeVisible();
+  expect(await read(page)).toMatchObject({ money: 10, wardrobe: { owned: ['side-fringe'], worn: { hair: 'side-fringe' } } });
+  await saveScreenshot(page, testInfo, 'satnik-ucesy');
+  await press(page, 'Dlouhé vlasy Vybrat');
+  await expect(page.getByRole('button', { name: 'Dlouhé vlasy Vybráno' })).toBeVisible();
+  expect(await read(page)).toMatchObject({ money: 10, wardrobe: { owned: ['side-fringe'], worn: { hair: 'long' } } });
 });

@@ -11,7 +11,7 @@ import { modules } from './modules.js';
 import { exportState, getMoney, getSchedule, importState, loadModuleId, loadState, saveModuleId, saveState } from './state.js';
 import { parseSchedule } from './schedule.js';
 import { formatNumber, plural } from './tasks/helpers.js';
-import { COIN, FIGURES, HAIR_COLORS, KINDS, drawFigure, drawItem, items } from './wardrobe.js';
+import { COIN, FIGURES, HAIR_COLORS, KINDS, drawFigure, drawItem, getHairstyle, items } from './wardrobe.js';
 
 const COLOR_NAMES = ['zatím nezískaná', 'bronzová', 'stříbrná', 'zlatá'];
 const NEXT_COLOR_NAMES = ['bronz', 'stříbro', 'zlato'];
@@ -164,21 +164,34 @@ function showWardrobe(kind = KINDS[0], selected = null) {
   document.getElementById(focusedId)?.focus({ preventScroll: true });
 }
 
+// Účes zdarma má každé dítě, mezi koupené věci se neukládá.
+function isOwned(item) {
+  return item.price === 0 || state.wardrobe.owned.includes(item.id);
+}
+
 function createItem(item, kind, selected) {
-  const { owned, worn } = state.wardrobe;
-  const isOwned = owned.includes(item.id);
-  const isActive = isOwned ? worn[item.kind] === item.id : item === selected;
+  const { wardrobe } = state;
+  const isHair = item.kind === 'hair';
+  const canWear = isOwned(item);
+  const isWorn = isHair ? getHairstyle(wardrobe) === item : wardrobe.worn[item.kind] === item.id;
+  const isActive = canWear ? isWorn : item === selected;
   const node = button('', () => {
-    if (isOwned) wear(item, !isActive);
-    showWardrobe(kind, isOwned || isActive ? null : item);
+    // Bez účesu postava není, klepnutí na vybraný účes proto nic neudělá.
+    if (canWear && !(isHair && isActive)) wear(item, !isActive);
+    showWardrobe(kind, canWear || isActive ? null : item);
   });
   node.id = `item-${item.id}`;
   node.ariaPressed = String(isActive);
   node.append(
-    createPicture(drawItem(item)),
+    createPicture(drawItem(item, wardrobe.hairColor)),
     element('span', { className: 'name' }, item.title),
-    isOwned ? element('span', { className: 'note' }, isActive ? 'Sundat' : 'Obléknout') : createMoney(item.price));
+    canWear ? element('span', { className: 'note' }, getWearNote(isHair, isActive)) : createMoney(item.price));
   return node;
+}
+
+function getWearNote(isHair, isActive) {
+  if (isHair) return isActive ? 'Vybráno' : 'Vybrat';
+  return isActive ? 'Sundat' : 'Obléknout';
 }
 
 function createOffer(item) {
@@ -191,7 +204,7 @@ function createOffer(item) {
 
 function wear(item, isOn) {
   // Jiné okno mohlo načíst postup bez této věci.
-  if (!loadCurrentState() || !state.wardrobe?.owned.includes(item.id)) return;
+  if (!loadCurrentState() || !state.wardrobe || !isOwned(item)) return;
   if (isOn) state.wardrobe.worn[item.kind] = item.id;
   else delete state.wardrobe.worn[item.kind];
   saveState(localStorage, state);
@@ -222,7 +235,7 @@ function showFigureChoice() {
         saveState(localStorage, state);
         showWardrobe();
       });
-      node.append(createPicture(drawFigure({ figure, hairColor, worn: {} })));
+      node.append(createPicture(drawFigure({ figure, hairColor, worn: { hair: state.wardrobe?.worn.hair } })));
       node.ariaLabel = `${FIGURE_NAMES[figure]}, ${HAIR_NAMES[hairColor]} vlasy`;
       return node;
     }))));

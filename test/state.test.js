@@ -63,6 +63,12 @@ test('export a import zachová mince a šatník', () => {
   assert.equal(getMoney(state), 130);
 });
 
+test('export a import zachová koupený a vybraný účes', () => {
+  const wardrobe = { ...WARDROBE, owned: ['cap', 'mohawk'], worn: { head: 'cap', hair: 'mohawk' } };
+  const state = { ...structuredClone(STATE), wardrobe };
+  assert.deepEqual(importState(exportState(state), 'exams'), state);
+});
+
 test('postup bez mincí a šatníku projde a má 0 mincí', () => {
   const state = importState(JSON.stringify(STATE), 'exams');
   assert.equal('money' in state, false);

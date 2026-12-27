@@ -13,7 +13,7 @@ Trénink s generovanými úlohami ve třech obtížnostech. Má dva moduly:
 - U každého tématu a obtížnosti je vidět, kolik lekcí dítě splnilo a kolik z posledních 12 úloh mělo správně napoprvé. Počítá se od nuly, lekce splněné ve starší verzi aplikace v počtu nejsou.
 - Když žádná hvězda není na řadě, třeba když jsou všechny zlaté, `Další lekce` losuje a častěji vybírá lekce s více chybami.
 - Za lekce jsou bronzové, stříbrné a zlaté hvězdy a řada dnů.
-- Za splněnou lekci a za novou barvu hvězdy v obtížnosti, kterou lekce cvičila, jsou mince. Za ně si dítě kupuje věci v `Šatníku`: vybere si postavu holky nebo kluka s barvou vlasů a obléká ji do koupených věcí, na výběr jich je 24. Mince i šatník má každý modul vlastní.
+- Za splněnou lekci a za novou barvu hvězdy v obtížnosti, kterou lekce cvičila, jsou mince. Za ně si dítě kupuje věci v `Šatníku`: vybere si postavu holky nebo kluka s barvou vlasů, obléká ji do koupených věcí a mění jí účes. Na výběr je 24 věcí a 10 účesů, z toho 2 účesy zdarma. Mince i šatník má každý modul vlastní.
 - Funguje offline a bez účtu, nic neodesílá.
 - Je určená pro Chrome na Androidu a na počítači.
 

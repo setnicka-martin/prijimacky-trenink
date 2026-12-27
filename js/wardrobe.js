@@ -12,24 +12,80 @@ export const HAIR_COLORS = { blond: '#f2cf63', brown: '#7a4a2b', black: '#3a3542
 const SKIN = '#f6cda8';
 
 // Všechny účesy mají nad čelem stejný obrys (CROWN), každá věc na hlavu proto sedne na každý z nich.
+// Co obrys přesahuje, je ve vrstvě top. Pod čepicí se nekreslí.
 const CROWN = 'M55 88C50 21 150 21 145 88';
-const HAIRSTYLES = {
-  long: {
+// Vyholená hlava: kůže a na ní prosvítající vlasy.
+const SHAVED = `<path d="${CROWN}L138 74Q100 46 62 74Z" fill="${SKIN}"/><path d="${CROWN}L138 74Q100 46 62 74Z" fill-opacity="0.45"/>`;
+const HAIRSTYLES = [
+  {
+    id: 'long', kind: 'hair', title: 'Dlouhé vlasy', price: 0,
     back: `<path d="${CROWN}L151 148Q100 162 49 148Z"/>`,
     front: `<path d="${CROWN}Q137 66 112 60Q82 64 55 88Z"/>`,
+    top: '',
   },
-  short: {
+  {
+    id: 'short', kind: 'hair', title: 'Krátké vlasy', price: 0,
     back: '',
     front: `<path d="${CROWN}L138 71L126 63L115 70L103 60L91 70L79 62L64 72Z"/>`,
+    top: '',
   },
-};
+  {
+    id: 'side-fringe', kind: 'hair', title: 'Patka na stranu', price: 40,
+    back: '',
+    front: `<path d="${CROWN}L138 78Q98 82 82 56Q66 60 62 78Z"/>`,
+    top: `<path d="M80 57C72 30 92 24 114 25C140 27 148 48 146 78L138 79Q96 82 80 57Z"/>`,
+  },
+  {
+    id: 'long-side', kind: 'hair', title: 'Dlouhé s pěšinkou', price: 50,
+    back: `<path d="${CROWN}L162 166Q100 180 38 166Z"/>`,
+    front: `<path d="${CROWN}Q144 74 128 74Q92 72 78 50Q72 74 70 116Q60 122 47 120Z"/>`,
+    top: '',
+  },
+  {
+    id: 'swept-back', kind: 'hair', title: 'Vyčesané dozadu', price: 60,
+    back: '',
+    front: `<path d="${CROWN}L139 72Q120 60 100 65Q80 60 61 72Z"/>`,
+    top: `<path d="M55 84C48 36 74 12 104 14Q124 14 134 20Q134 26 128 28Q146 32 152 42Q150 48 143 47Q147 60 145 84L139 72Q120 60 100 65Q80 60 61 72Z"/>`,
+  },
+  {
+    id: 'messy', kind: 'hair', title: 'Rozcuchané vlasy', price: 70,
+    back: both('<path d="M66 92L42 120L55 122L46 142Q72 144 88 122Z"/>'),
+    front: `<path d="${CROWN}L138 74Q134 60 118 62Q112 76 96 74Q86 72 82 62Q66 60 62 74Z"/>`,
+    top: `<path d="M74 48Q78 24 102 20Q108 21 104 28Q124 20 138 32Q138 39 128 42Q138 48 134 56Q126 58 120 56Q126 62 122 67Q104 78 86 62Q74 58 74 48Z"/>`,
+  },
+  {
+    id: 'shaved-fringe', kind: 'hair', title: 'Vyholený bok a ofina', price: 90,
+    back: '',
+    front: `${SHAVED}<path d="M88 41C118 32 148 48 146 88Q147 102 143 109Q139 111 136 105Z"/>`,
+    top: `<path d="M80 40L122 20Q127 20 126 28Q152 34 157 62Q156 67 147 64Q153 92 144 109Q139 112 136 105L88 46Z"/>`,
+  },
+  {
+    id: 'shaved-curls', kind: 'hair', title: 'Vyholený bok a kudrny', price: 110,
+    back: '<path d="M140 76Q158 76 156 90Q164 100 154 108Q150 120 134 114Z"/>',
+    front: `${SHAVED}<path d="M88 40C118 32 147 50 145 84Q136 88 130 80Q120 80 116 70Q104 74 98 64Q86 60 88 40Z"/>`,
+    top: `<path d="M88 58Q76 44 88 34Q92 20 108 24Q120 16 130 28Q146 28 146 44Q158 52 152 66Q156 80 144 86Q134 88 130 80Q120 80 116 70Q104 74 98 64Q92 64 88 58Z"/>`,
+  },
+  {
+    id: 'mohawk', kind: 'hair', title: 'Číro', price: 160,
+    back: '',
+    front: `${SHAVED}<path d="M88 40Q100 36 112 40L109 66Q100 74 91 66Z"/>`,
+    top: `<path d="M86 48L72 28L85 30L80 8L94 19L100 3L106 19L120 8L115 30L128 28L114 48L109 66Q100 74 91 66Z"/>`,
+  },
+  {
+    id: 'afro', kind: 'hair', title: 'Velké afro', price: 220,
+    back: both('<path d="M64 70Q44 62 40 78Q28 88 38 98Q38 112 54 110Q62 118 72 110Z"/>'),
+    front: `<path d="${CROWN}L138 76Q128 62 114 66Q100 58 86 66Q72 62 62 76Z"/>`,
+    top: `<path d="M60 112Q46 120 40 106Q24 102 30 86Q18 74 30 62Q26 44 44 40Q46 22 64 22Q74 6 90 12Q100 2 110 12Q126 6 136 22Q154 22 156 40Q174 44 170 62Q182 74 170 86Q176 102 160 106Q154 120 140 112Q146 92 138 76Q128 62 114 66Q100 58 86 66Q72 62 62 76Q54 92 60 112Z"/>`,
+  },
+];
 
-// Postava a její účes. Tělo a hlavu mají obě stejné.
+// Postava a účes, se kterým začíná. Tělo a hlavu mají obě stejné.
 export const FIGURES = { girl: 'long', boy: 'short' };
 
 // Druhy v pořadí záložek. Výřez je pro náhled samotné věci.
 export const KINDS = [
   { id: 'head', title: 'Na hlavu', view: '44 0 112 78' },
+  { id: 'hair', title: 'Účesy', view: '0 0 200 150' },
   { id: 'glasses', title: 'Brýle', view: '52 70 96 46' },
   { id: 'top', title: 'Trička', view: '46 106 108 84' },
   { id: 'bottom', title: 'Kalhoty a sukně', view: '52 166 96 68' },
@@ -38,6 +94,7 @@ export const KINDS = [
 ];
 
 export const items = [
+  ...HAIRSTYLES,
   {
     id: 'cap', kind: 'head', title: 'Čepice', price: 30,
     picture: `<path d="M53 66C50 8 150 8 147 66Z" fill="#e4504a" ${LINE}/><rect x="49" y="58" width="102" height="16" rx="8" fill="#ffffff" ${LINE}/><circle cx="100" cy="18" r="10" fill="#ffffff" ${LINE}/>`,
@@ -140,11 +197,18 @@ const ARM = '<path d="M82 116L51 162Q49 175 58 175Q63 174 65 170L80 148Z"/>';
 const LEG = '<path d="M78 172H97V244H69Q68 233 78 231Z"/>';
 const HEAD = `<ellipse cx="100" cy="86" rx="42" ry="40" fill="${SKIN}" ${LINE}/>`;
 
+// Vybraný účes, bez výběru nebo u neznámého ten, se kterým postava začíná.
+export function getHairstyle({ figure, worn }) {
+  return HAIRSTYLES.find(({ id }) => id === worn.hair) ?? HAIRSTYLES.find(({ id }) => id === FIGURES[figure]);
+}
+
 // worn = id oblečené věci podle druhu, neznámá věc se nekreslí. Hlava překrývá horní okraj oblečení, krk postava nemá.
 export function drawFigure({ figure, hairColor, worn }) {
-  const { back, front } = HAIRSTYLES[FIGURES[figure]];
+  const { back, front, top } = getHairstyle({ figure, worn });
   const color = HAIR_COLORS[hairColor];
   const draw = kind => items.find(({ id }) => id === worn[kind])?.picture ?? '';
+  // Čepice zploští vlasy na CROWN, Koruna je nekryje.
+  const isFlat = worn.head !== 'crown' && draw('head') !== '';
   return `<svg role="img" aria-label="Postava" width="200" height="256" viewBox="0 0 200 256">
 <g fill="${color}" ${LINE}>${back}</g>
 <g fill="${SKIN}" ${LINE}>${both(ARM + LEG)}</g>
@@ -154,11 +218,17 @@ ${draw('bottom')}${draw('shoes')}${draw('top')}${draw('extra')}
 ${HEAD}
 ${both('<circle cx="84" cy="92" r="4.5" fill="#1d2440"/><circle cx="72" cy="105" r="7" fill="#f09a8c" opacity="0.6"/>')}
 <path d="M90 107Q100 116 110 107" fill="none" ${LINE}/>
-<g fill="${color}" ${LINE}>${front}</g>
+<g fill="${color}" ${LINE}>${front}${isFlat ? '' : top}</g>
 ${draw('glasses')}${draw('head')}</svg>`;
 }
 
-export function drawItem(item) {
+export function drawItem(item, hairColor) {
   const view = item.view ?? KINDS.find(({ id }) => id === item.kind).view;
-  return `<svg aria-hidden="true" width="96" height="72" viewBox="${view}">${item.picture}</svg>`;
+  return `<svg aria-hidden="true" width="96" height="72" viewBox="${view}">${item.picture ?? drawHairstyle(item, hairColor)}</svg>`;
+}
+
+// Samotné vlasy by nebylo poznat, účes se proto ukazuje na hlavě bez obličeje.
+function drawHairstyle({ back, front, top }, hairColor) {
+  const color = HAIR_COLORS[hairColor];
+  return `<g fill="${color}" ${LINE}>${back}</g>${HEAD}<g fill="${color}" ${LINE}>${front}${top}</g>`;
 }
