@@ -18,7 +18,7 @@ const STATE = {
 };
 
 const LESSON = {
-  typeId: 'neznamy-typ', level: 0, isNext: true, day: '2027-01-10', parametersVersion: 1,
+  typeId: 'neznamy-typ', level: 0, starMoney: 10, day: '2027-01-10', parametersVersion: 1,
   queue: [{ parameters: { a: 1 }, key: '{"a":1}' }, null], answered: 4,
 };
 
@@ -169,7 +169,8 @@ const invalid = {
     'bez tématu': { typeId: undefined },
     'obtížnost 3': { level: 3 },
     'bez verze parametrů': { parametersVersion: undefined },
-    'isNext není ano/ne': { isNext: 1 },
+    'záporný slib': { starMoney: -10 },
+    'slib není celé číslo': { starMoney: '10' },
     'bez odpovědi': { answered: 0 },
     'neexistující den': { day: '2027-02-30' },
     'prázdná fronta': { queue: [] },

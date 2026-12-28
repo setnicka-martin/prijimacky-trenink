@@ -6,8 +6,9 @@ export const WAIT_DAYS = { 1: 7, 2: 21 };
 
 const GOLD = 3;
 
-// Mince za splněnou lekci a za hvězdu, která při ní získala barvu (index = barva).
-export const LESSON_MONEY = 10;
+// Mince za splněnou lekci, za výzvu a za každou hvězdu, která při ní získala barvu (index = barva).
+const LESSON_MONEY = 5;
+const CHALLENGE_MONEY = 10;
 const STAR_MONEY = [0, 10, 20, 30];
 
 export function toDateKey(date) {
@@ -36,54 +37,46 @@ export function isDue(star, today) {
   return star.color < GOLD && (star.from === null || star.from <= today);
 }
 
-// Mají všechna témata v dané obtížnosti aspoň tuto barvu?
-export function hasColorEverywhere(stars, typeIds, level, color) {
-  return typeIds.every(typeId => getTypeStars(stars, typeId)[level].color >= color);
+// Nejnižší barva ze všech témat a obtížností.
+export function getLowestColor(stars, typeIds) {
+  return Math.min(...typeIds.flatMap(typeId => getTypeStars(stars, typeId).map(star => star.color)));
 }
 
-// Jediné místo, které říká, zda jde hvězda právě teď zvýšit.
+// Jediné místo, které říká, zda jde hvězda právě teď zvýšit. Vyšší barva jde získat, až když mají všechny hvězdy nižší.
 export function canRaise(stars, typeIds, typeId, level, today) {
   const typeStars = getTypeStars(stars, typeId);
   const star = typeStars[level];
   return isUnlocked(typeStars, level) && isDue(star, today)
-    && hasColorEverywhere(stars, typeIds, level, star.color);
+    && star.color <= getLowestColor(stars, typeIds);
 }
 
 // Vrátí nové hvězdy tématu po dokončené lekci.
-export function applyLesson(stars, typeIds, typeId, level, hasMistake, today) {
+export function applyLesson(stars, typeIds, typeId, level, today) {
   const typeStars = getTypeStars(stars, typeId).map(star => ({ ...star }));
   delete typeStars[level].skipped;
   if (!canRaise(stars, typeIds, typeId, level, today)) return typeStars;
 
-  const star = typeStars[level];
-  if (star.color > 0 && hasMistake) {
-    star.from = addDays(today, 1);
-    return typeStars;
-  }
-  raiseColor(star, today);
-  if (star.color > 1) {
-    // Potvrzení těžší hvězdy potvrdí i lehčí, které jde právě teď zvýšit.
-    for (let easier = 0; easier < level; easier++) {
-      if (canRaise(stars, typeIds, typeId, easier, today)) raiseColor(typeStars[easier], today);
-    }
+  // Potvrzení těžší hvězdy potvrdí i lehčí, které jde právě teď zvýšit.
+  for (let i = 0; i <= level; i++) {
+    if (canRaise(stars, typeIds, typeId, i, today)) raiseColor(typeStars[i], today);
   }
   return typeStars;
 }
 
-// Mince vynese jen hvězda obtížnosti, kterou lekce cvičila, ne lehčí hvězdy, které se tím potvrdí.
-export function getStarMoney(before, after, level) {
-  const { color } = after[level];
-  return color > before[level].color ? STAR_MONEY[color] : 0;
+// Mince za všechny hvězdy tématu, které lekcí získaly barvu.
+export function getStarMoney(before, after) {
+  return after.reduce((sum, { color }, level) => sum + (color > before[level].color ? STAR_MONEY[color] : 0), 0);
+}
+
+// Odměna za lekci. Výzva je lekce, která vynese i mince za hvězdy.
+export function getReward(starMoney) {
+  const lessonMoney = starMoney > 0 ? CHALLENGE_MONEY : LESSON_MONEY;
+  return { lessonMoney, total: lessonMoney + starMoney };
 }
 
 // Vrátí nové hvězdy tématu po přeskočení lekce. Datum přeskočení zmizí, až když je lekce splněná.
-// Po chybě jde vyšší barva získat až zítra, stejně jako po lekci dokončené s chybou.
-export function skipLesson(stars, typeIds, typeId, level, hasMistake, today) {
-  const typeStars = getTypeStars(stars, typeId).map(star => ({ ...star }));
-  const star = typeStars[level];
-  star.skipped = today;
-  if (hasMistake && star.color > 0 && canRaise(stars, typeIds, typeId, level, today)) star.from = addDays(today, 1);
-  return typeStars;
+export function skipLesson(stars, typeId, level, today) {
+  return getTypeStars(stars, typeId).map((star, i) => (i === level ? { ...star, skipped: today } : star));
 }
 
 function raiseColor(star, today) {

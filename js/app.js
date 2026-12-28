@@ -4,8 +4,7 @@ import {
   describeLesson, drawParameters, findUnfinished, removeUnfinished,
 } from './lesson.js';
 import {
-  LESSON_MONEY, applyLesson, canRaise, dayStreak, getStarMoney, getTypeStars, hasColorEverywhere, isDue, isUnlocked, masterRank, skipLesson,
-  toDateKey,
+  applyLesson, dayStreak, getLowestColor, getReward, getStarMoney, getTypeStars, isDue, isUnlocked, masterRank, skipLesson, toDateKey,
 } from './progress.js';
 import { modules } from './modules.js';
 import { exportState, getMoney, getSchedule, importState, loadModuleId, loadState, saveModuleId, saveState } from './state.js';
@@ -118,15 +117,35 @@ function showOverview() {
   show('overview',
     element('h1', {}, module.heading),
     element('p', {}, `Řada: ${streak} ${plural(streak, 'den', 'dny', 'dní')}`),
-    button('Další lekce', startNextLesson, 'primary'),
-    ...(chooseNext(state.stars, state.firstAttempts ?? {}, typeIds, today, Math.random) ? []
-      : [element('p', {}, 'Další lekce bude zítra. Přeskočenou jde spustit výběrem tématu.')]),
+    ...createNext(),
     createWardrobeButton(),
-    ...createRepetition(today),
     element('div', { className: 'cards' }, ...taskTypes.map(createCard)),
     button('Uložit postup do souboru', downloadProgress),
     ...createImport(),
     button('Nastavení', showSettings));
+}
+
+// Tlačítko Další lekce s odměnou. Spustí právě tu lekci, za kterou odměnu ukazuje.
+function createNext() {
+  const next = chooseNext(state.stars, state.firstAttempts ?? {}, typeIds, getToday(), Math.random);
+  const offer = next && getOffer(next.typeId, next.level);
+  const node = button('Další lekce', () => {
+    if (!next) showOverview();
+    else if (readState()) startLesson(module.taskTypes.find(type => type.id === next.typeId), next.level, offer);
+  }, 'primary');
+  if (!next) return [node, element('p', {}, 'Další lekce bude zítra. Přeskočenou jde spustit výběrem tématu.')];
+  node.append(' ', createMoney(getReward(offer).total));
+  return [node];
+}
+
+// Mince za hvězdy, které lekce teď nabízí, 0 = není výzva.
+// Nikdy to není méně, než slíbila rozdělaná lekce nebo nabídka shown, kterou dítě vidělo.
+function getOffer(typeId, level, shown = 0) {
+  const today = getToday();
+  // Lekce rozdělaná ve starší verzi slib nemá.
+  const promised = findUnfinished(getLessons(), typeId, level, today)?.starMoney ?? 0;
+  const after = applyLesson(state.stars, typeIds, typeId, level, today);
+  return Math.max(getStarMoney(getTypeStars(state.stars, typeId), after), promised, shown);
 }
 
 function createWardrobeButton() {
@@ -260,31 +279,19 @@ function createMoney(count, sign = '') {
   return node;
 }
 
-// Hvězdy, které jde ručně zvýšit na vyšší barvu, po řádcích podle obtížnosti.
-function createRepetition(today) {
-  const lines = module.levelNames.flatMap((levelName, level) => {
-    const types = taskTypes.filter(({ id }) =>
-      getTypeStars(state.stars, id)[level].color > 0 && canRaise(state.stars, typeIds, id, level, today));
-    if (types.length === 0) return [];
-    // V jedné obtížnosti jde zvýšit vždy jen jedna barva.
-    const { color } = getTypeStars(state.stars, types[0].id)[level];
-    return [element('p', {}, `${levelName} na ${NEXT_COLOR_NAMES[color]}: ${types.map(type => type.title).join(', ')}`)];
-  });
-  if (lines.length === 0) return [];
-  return [element('div', { className: 'panel' }, element('h2', {}, 'Jde opakovat na vyšší barvu'), ...lines)];
-}
-
 function createCard(type) {
   const typeStars = getTypeStars(state.stars, type.id);
   const rank = masterRank(typeStars);
-  const card = button('', () => showLevels(type), typeStars.some(star => star.skipped) ? 'skipped' : '');
+  // Nejvyšší odměna, kterou jde teď v tématu získat.
+  const offer = Math.max(...typeStars.map((star, level) => getOffer(type.id, level)));
+  const card = button('', () => showLevels(type), getHighlight(offer));
   const today = getToday();
   const createNote = (title, isIncluded) => {
     const names = module.levelNames.filter((name, level) => isIncluded(level));
     return names.length > 0 ? [element('span', { className: 'note' }, `${title}: ${names.join(', ')}`)] : [];
   };
   card.append(
-    element('span', { className: 'name' }, type.title),
+    element('span', { className: 'title' }, element('span', { className: 'name' }, type.title), createMoney(getReward(offer).total)),
     element('span', {}, ...typeStars.map((star, level) => createStar(star, level))),
     ...(rank > 0 ? [element('span', { className: 'master' }, MASTER_NAMES[rank])] : []),
     ...module.levelNames.flatMap((name, level) => {
@@ -295,6 +302,26 @@ function createCard(type) {
     ...createNote('Přeskočeno', level => typeStars[level].skipped),
     ...createNote('Rozdělaná lekce', level => findUnfinished(getLessons(), type.id, level, today)));
   return card;
+}
+
+function getHighlight(offer) {
+  return offer > 0 ? 'challenge' : '';
+}
+
+function describeReward(offer) {
+  const { lessonMoney } = getReward(offer);
+  return offer > 0 ? `Výzva: ${lessonMoney} mincí + ${offer} ${describeStarMoney(offer)}` : `${lessonMoney} mincí`;
+}
+
+// Jedna hvězda vynese nejvýš 30 mincí, víc je vždy za několik hvězd.
+function describeStarMoney(starMoney) {
+  return starMoney > 30 ? 'za hvězdy' : 'za hvězdu';
+}
+
+// Hvězdy, které lekcí získaly barvu, např. „stříbro: Lehká, Střední“. Barvu mají stejnou, žádná = prázdný text.
+function describeRaised(before, after) {
+  const levels = [0, 1, 2].filter(level => after[level].color > before[level].color);
+  return levels.length > 0 ? `${NEXT_COLOR_NAMES[before[levels[0]].color]}: ${levels.map(level => module.levelNames[level]).join(', ')}` : '';
 }
 
 function getStatistics(typeId, level) {
@@ -315,14 +342,16 @@ function showLevels(type) {
     backButton(),
     element('h1', {}, type.title),
     ...typeStars.map((star, level) => {
+      const offer = getOffer(type.id, level);
       const item = button('', () => {
-        if (readState()) startLesson(type, level, false);
-      }, star.skipped ? 'skipped' : '');
+        if (readState()) startLesson(type, level, offer);
+      }, getHighlight(offer));
       const unfinished = findUnfinished(getLessons(), type.id, level, today);
       item.disabled = !isUnlocked(typeStars, level);
       item.append(
         element('span', { className: 'name' }, module.levelNames[level]),
         element('span', {}, createStar(star, level)),
+        ...(item.disabled ? [] : [element('span', {}, describeReward(offer))]),
         element('span', { className: 'note' }, describeStar(type, level, today)),
         element('span', { className: 'note' }, describeStatistics(type.id, level)),
         ...(star.skipped ? [element('span', { className: 'note' }, 'Přeskočeno')] : []),
@@ -338,32 +367,21 @@ function describeStar(type, level, today) {
   const star = typeStars[level];
   if (star.color === 3) return 'Hvězda je zlatá, lekce ji už nezmění.';
   const next = NEXT_COLOR_NAMES[star.color];
-  if (canRaise(state.stars, typeIds, type.id, level, today)) {
-    return `Jde získat ${next}: ${star.color === 0 ? '3 úlohy, chyby jdou opravit' : '3 správné napoprvé'}.`;
-  }
+  const raised = describeRaised(typeStars, applyLesson(state.stars, typeIds, type.id, level, today));
+  if (raised) return `Jde získat ${raised}. 3 úlohy, ${star.color === 0 ? 'chyby jdou opravit' : 'místo chybné přijde nová'}.`;
   const from = isDue(star, today) ? '' : ` od ${formatDate(star.from)}`;
-  const condition = hasColorEverywhere(state.stars, typeIds, level, star.color) ? ''
-    : `, až bude mít obtížnost ${module.levelNames[level]} ${NEXT_COLOR_NAMES[star.color - 1]} ve všech tématech`;
+  const condition = star.color <= getLowestColor(state.stars, typeIds) ? ''
+    : `, až bude ${NEXT_COLOR_NAMES[star.color - 1]} ve všech tématech a obtížnostech`;
   return `Hvězda se teď nezmění, ${next} jde získat${from}${condition}.`;
 }
 
-function startNextLesson() {
-  if (!readState()) return;
-  const next = chooseNext(state.stars, state.firstAttempts ?? {}, typeIds, getToday(), Math.random);
-  if (!next) {
-    showOverview();
-    return;
-  }
-  const { typeId, level } = next;
-  startLesson(taskTypes.find(type => type.id === typeId), level, true);
-}
-
-// isNext = lekce z tlačítka Další lekce, počítá se do řady vždy.
-function startLesson(type, level, isNext) {
+// shown = nabídka, kterou dítě vidělo na tlačítku.
+function startLesson(type, level, shown) {
   const unfinished = findUnfinished(getLessons(), type.id, level, getToday());
-  lesson = unfinished && canBuild(type, unfinished)
-    ? { ...unfinished, type, isNext: isNext || unfinished.isNext }
-    : { ...createLesson(), type, level, isNext };
+  lesson = {
+    ...(unfinished && canBuild(type, unfinished) ? unfinished : createLesson()),
+    type, level, starMoney: getOffer(type.id, level, shown),
+  };
   showTask();
 }
 
@@ -383,11 +401,11 @@ function getLessons() {
 
 // Zapíše do postupu rozdělanou lekci. Lekce bez odpovědi se neukládá.
 function keepUnfinished() {
-  const { type, level, isNext, queue, answered } = lesson;
+  const { type, level, starMoney, queue, answered } = lesson;
   if (answered === 0) return;
   const today = getToday();
   state.lessons = [...removeUnfinished(getLessons(), type.id, level, today),
-    { typeId: type.id, level, isNext, queue, answered, day: today, parametersVersion: PARAMETERS_VERSION }];
+    { typeId: type.id, level, starMoney, queue, answered, day: today, parametersVersion: PARAMETERS_VERSION }];
 }
 
 function createSkipButton() {
@@ -395,24 +413,36 @@ function createSkipButton() {
   return createDelayedButton('Teď přeskočit, chci jiné téma', () => {
     if (!readState()) return;
     const today = getToday();
-    const hasMistake = lesson.answered > LESSON_SIZE - lesson.queue.length;
-    state.stars[type.id] = skipLesson(state.stars, typeIds, type.id, level, hasMistake, today);
+    state.stars[type.id] = skipLesson(state.stars, type.id, level, today);
     state.lessons = removeUnfinished(getLessons(), type.id, level, today);
     saveState(localStorage, state);
-    startNextLesson();
+    showSkipped(type, level);
   });
 }
 
-// Tlačítko průvodce, jen u témat, která ho mají. index je místo úlohy ve frontě.
-function createGuideButtons(index) {
-  return lesson.type.buildGuide ? [createDelayedButton('Ukaž mi, jak na to', () => openGuide(index))] : [];
+function showSkipped(type, level) {
+  show('skipped',
+    backButton(),
+    element('h1', {}, `Přeskočeno: ${type.title}`),
+    element('p', {}, `Zítra se vrátí. Nerozumíš mu?${type.buildGuide ? '' : ' Popros rodiče, ať ti ukáže, jak na to.'}`),
+    ...createGuideButtons(type, () => {
+      if (!readState()) return;
+      startLesson(type, level);
+      openGuide(0);
+    }),
+    ...createNext());
 }
 
-// Otevře průvodce úlohou, která je ve frontě na místě index. Právě zobrazená úloha má 0, jde to proto i hned po startLesson.
-function openGuide(index) {
+// Tlačítko průvodce, jen u témat, která ho mají.
+function createGuideButtons(type, onClick) {
+  return type.buildGuide ? [createDelayedButton('Ukaž mi, jak na to', onClick)] : [];
+}
+
+// Otevře průvodce úlohou task a na její místo ve frontě (index) dá podobnou. Zobrazená úloha má 0, jde to proto i hned po startLesson.
+function openGuide(index, task = lesson.queue[index]) {
   if (!readState()) return;
   const { type, level, queue } = lesson;
-  const { parameters } = queue[index];
+  const { parameters } = task;
   // Úlohu, jejíž řešení průvodce ukáže, nahradí už teď. Zavření aplikace uprostřed ji proto nevrátí.
   queue[index] = drawParameters({ drawParameters: () => type.drawSimilar(level, parameters, Math.random) }, level, state.seen[type.id]?.[level] ?? []);
   keepUnfinished();
@@ -564,7 +594,7 @@ function showTask() {
   const progress = element('p', { className: 'note' }, describeLesson(lesson));
   const questions = task.questions.map(createQuestion);
   const submit = element('button', { type: 'submit', className: 'primary', disabled: true }, 'Zkontrolovat');
-  const actions = element('div', {}, submit, ...createGuideButtons(0), createSkipButton());
+  const actions = element('div', {}, submit, ...createGuideButtons(type, () => openGuide(0)), createSkipButton());
   const form = element('form', { noValidate: true, autocomplete: 'off' },
     ...questions.map(question => question.block), actions);
   form.addEventListener('input', () => {
@@ -651,13 +681,16 @@ function formatAnswer(question) {
 
 function showResult(task, isCorrect, progress) {
   if (!readState()) return;
-  const { choices } = lesson.queue[0].parameters;
+  const { type, level, queue: [answeredTask] } = lesson;
+  const hasBronze = getTypeStars(state.stars, type.id)[level].color > 0;
+  const { choices } = answeredTask.parameters;
   // V opravném kole mají možnosti jiné pořadí.
   if (!isCorrect && choices) choices.push(choices.shift());
-  if (lesson.answered < LESSON_SIZE) {
-    state.firstAttempts = addFirstAttempt(state.firstAttempts ?? {}, lesson.type.id, lesson.level, isCorrect);
+  // S bronzem je každá úloha nová, bez něj jen první tři.
+  if (hasBronze || lesson.answered < LESSON_SIZE) {
+    state.firstAttempts = addFirstAttempt(state.firstAttempts ?? {}, type.id, level, isCorrect);
   }
-  lesson = answerLesson(lesson, isCorrect);
+  lesson = answerLesson(lesson, isCorrect, hasBronze);
   progress.textContent = describeLesson(lesson);
   if (lesson.queue.length > 0) {
     keepUnfinished();
@@ -672,11 +705,11 @@ function showResult(task, isCorrect, progress) {
     // Přesune se sem z horní části úlohy, která po posunu stránky není na mobilu vidět.
     progress,
     ...(lesson.queue.length === 0 ? [...finishLesson(), solution] : [
-      ...(isCorrect ? [] : [element('p', {}, 'Úloha se na konci lekce vrátí.')]),
+      ...(isCorrect ? [] : [element('p', {}, hasBronze ? 'Místo této úlohy přijde na konci lekce nová.' : 'Úloha se na konci lekce vrátí.')]),
       solution,
       button('Další úloha', showTask, 'primary'),
-      // Chybná úloha je teď na konci fronty.
-      ...(isCorrect ? [] : createGuideButtons(lesson.queue.length - 1)),
+      // Místo chybné úlohy je na konci fronty.
+      ...(isCorrect ? [] : createGuideButtons(type, () => openGuide(lesson.queue.length - 1, answeredTask))),
       createSkipButton(),
     ]));
   main.append(result);
@@ -685,39 +718,40 @@ function showResult(task, isCorrect, progress) {
 
 // Zapíše dokončenou lekci a vrátí prvky pro její závěr.
 function finishLesson() {
-  const { type, level, answered, isNext } = lesson;
+  const { type, level } = lesson;
   const today = getToday();
   const before = getTypeStars(state.stars, type.id);
-  const couldRaise = canRaise(state.stars, typeIds, type.id, level, today);
-  const after = applyLesson(state.stars, typeIds, type.id, level, answered > LESSON_SIZE, today);
+  const starMoney = getOffer(type.id, level, lesson.starMoney);
+  const after = applyLesson(state.stars, typeIds, type.id, level, today);
   state.finishedLessons = addFinishedLesson(state.finishedLessons ?? {}, type.id, level);
   state.stars[type.id] = after;
-  state.lessons = removeUnfinished(getLessons(), type.id, level, today);
-  if (isNext || isDue(before[level], today)) state.days[today] = (state.days[today] ?? 0) + 1;
-  const starMoney = getStarMoney(before, after, level);
-  state.money = getMoney(state) + LESSON_MONEY + starMoney;
+  const lessons = removeUnfinished(getLessons(), type.id, level, today);
+  // Mince za získané hvězdy dítě právě dostává, ostatní rozdělané lekce tématu je proto už neslibují.
+  const isRaised = getStarMoney(before, after) > 0;
+  state.lessons = isRaised ? lessons.map(item => (item.typeId === type.id ? { ...item, starMoney: 0 } : item)) : lessons;
+  state.days[today] = (state.days[today] ?? 0) + 1;
+  state.money = getMoney(state) + getReward(starMoney).total;
   saveState(localStorage, state);
 
   return [
     element('h2', {}, 'Lekce je splněná!'),
     createEarned(before, after, starMoney),
-    ...(starMoney > 0 ? [] : [element('p', {}, describeStar(type, level, today))]),
-    ...(couldRaise && starMoney === 0 ? [element('p', {}, 'Vyšší barva je jen za 3 správné napoprvé.')] : []),
-    button('Další lekce', startNextLesson, 'primary'),
+    ...(after[level].color > before[level].color ? [] : [element('p', {}, describeStar(type, level, today))]),
+    ...createNext(),
   ];
 }
 
 function createEarned(before, after, starMoney) {
-  const { type, level } = lesson;
-  const { color } = after[level];
+  const { lessonMoney, total } = getReward(starMoney);
+  const raised = describeRaised(before, after);
   const rank = masterRank(after);
   return element('div', { className: 'panel earned' },
-    element('p', { className: 'total' }, createMoney(LESSON_MONEY + starMoney, '+')),
+    element('p', { className: 'total' }, createMoney(total, '+')),
     ...(starMoney > 0 ? [element('p', { className: 'earned-star' },
-      element('span', { className: `star color-${color}`, ariaHidden: 'true' }, '★'),
-      ' ', createMoney(starMoney, '+'), ` ${module.levelNames[level]}: ${COLOR_NAMES[color]} hvězda`)] : []),
-    element('p', {}, createMoney(LESSON_MONEY, '+'), ' za lekci'),
-    ...(rank > masterRank(before) ? [element('p', { className: 'master' }, `${MASTER_NAMES[rank]} v typu ${type.title}!`)] : []),
+      ...after.map((star, level) => (star.color > before[level].color ? createStar(star, level) : '')),
+      ' ', createMoney(starMoney, '+'), ` ${describeStarMoney(starMoney)}${raised && `, ${raised}`}`)] : []),
+    element('p', {}, createMoney(lessonMoney, '+'), ' za lekci'),
+    ...(rank > masterRank(before) ? [element('p', { className: 'master' }, `${MASTER_NAMES[rank]} v typu ${lesson.type.title}!`)] : []),
     element('p', {}, 'Celkem máš ', createMoney(state.money)));
 }
 

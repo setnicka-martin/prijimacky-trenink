@@ -92,8 +92,8 @@ button.primary {
   text-align: center;
 }
 
-button.skipped {
-  border: 2px solid var(--accent);
+button.challenge {
+  border-color: var(--gold);
 }
 
 button.back {
@@ -131,6 +131,13 @@ button:disabled {
 
 button > span {
   display: block;
+}
+
+/* Název a vpravo od něj odměna. */
+button > .title {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .name {

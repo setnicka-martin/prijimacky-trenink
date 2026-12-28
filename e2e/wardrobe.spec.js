@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { backToOverview, completeLesson, openWithProgress, readProgress, saveScreenshot, usePracticeTypes } from './helpers.js';
+import { backToOverview, completeLesson, openTask, openWithProgress, readProgress, saveScreenshot, usePracticeTypes } from './helpers.js';
 
 const read = async page => JSON.parse(await readProgress(page));
 const money = (scope, text) => scope.getByRole('img', { name: text, exact: true });
@@ -16,7 +16,7 @@ test('lekce vynese mince, věc jde vybrat, koupit a obléknout', async ({ page }
     await press(page, 'Další lekce');
     await completeLesson(page);
     await expect(money(page.locator('.total'), '+20 mincí')).toBeInViewport();
-    await expect(page.getByText('Lehká: bronzová hvězda')).toBeInViewport();
+    await expect(page.getByText('za hvězdu, bronz: Lehká')).toBeInViewport();
     await expect(page.locator('.earned')).toBeInViewport({ ratio: 1 });
     if (i === 0) await saveScreenshot(page, testInfo, 'lekce-mince');
   }
@@ -47,6 +47,27 @@ test('lekce vynese mince, věc jde vybrat, koupit a obléknout', async ({ page }
   await expect(money(page.locator('.balance'), '10 mincí')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Čepice Sundat' })).toBeVisible();
   expect(await read(page)).toMatchObject({ money: 10, wardrobe: { figure: 'girl', hairColor: 'red', owned: ['cap'], worn: { head: 'cap' } } });
+});
+
+test('výzva vynese 10 a mince za každou hvězdu, jiná lekce 5', async ({ page }, testInfo) => {
+  const stars = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map(i => [`practice-${i}`, Array(3).fill({ color: 1, from: '2026-01-01' })]));
+  await openWithProgress(page, { version: 2, stars, days: {}, seen: {} });
+  const card = page.getByRole('button', { name: 'Cvičný typ 1' });
+  await expect(money(card, '70 mincí')).toBeVisible();
+  await card.click();
+  await expect(page.getByRole('button', { name: /^Úroveň zkoušky/ })).toContainText('Výzva: 10 mincí + 60 za hvězdy');
+  await press(page, /^Úroveň zkoušky/);
+  await completeLesson(page);
+  await expect(page.locator('.earned-star')).toHaveText('★★★ +60 za hvězdy, stříbro: Lehká, Střední, Úroveň zkoušky');
+  expect((await read(page)).money).toBe(70);
+  await backToOverview(page);
+  await expect(money(card, '5 mincí')).toBeVisible();
+  await expect(page.locator('button.challenge')).toHaveCount(7);
+  await saveScreenshot(page, testInfo, 'vyzvy');
+  await openTask(page, 'Cvičný typ 1', 'Lehká');
+  await completeLesson(page);
+  await expect(money(page.locator('.total'), '+5 mincí')).toBeVisible();
+  expect((await read(page)).money).toBe(75);
 });
 
 test('účes jde koupit a vrátit se k účesu zdarma', async ({ page }, testInfo) => {

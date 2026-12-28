@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { modules } from '../js/modules.js';
-import { openTask, openWithProgress, readProgress } from './helpers.js';
+import { openTask, openWithProgress, readProgress, star } from './helpers.js';
 
 const TYPE = modules[0].taskTypes.find(type => type.id === 'shared-work');
 
@@ -52,4 +52,20 @@ test('průvodce dovede dítě k výsledku a lekce pak dá stejnou úlohu s jiný
   expect(next).not.toEqual(parameters);
   expect([next.theme, next.ask]).toEqual([parameters.theme, parameters.ask]);
   expect(JSON.parse(await readProgress(page)).firstAttempts).toBeUndefined();
+});
+
+test('po přeskočení jde průvodce otevřít v nové lekci přeskočeného tématu', async ({ page }) => {
+  const press = async name => {
+    await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
+    await page.clock.fastForward(500);
+    await page.getByRole('button', { name, exact: true }).click();
+  };
+  await page.clock.install({ time: new Date('2027-01-10T16:00:00+01:00') });
+  await openWithProgress(page, { version: 2, stars: { [TYPE.id]: [star(1, '2027-01-17'), star(0), star(0)] }, days: {}, seen: {} });
+  await openTask(page, 'Společná práce', 'Střední');
+  await press('Teď přeskočit, chci jiné téma');
+  await expect(page.getByText('Zítra se vrátí. Nerozumíš mu?', { exact: true })).toBeVisible();
+  await press('Ukaž mi, jak na to');
+  const parameters = JSON.parse(JSON.parse(await readProgress(page)).seen[TYPE.id][1].at(-1));
+  await expect(page.locator('main h3')).toHaveText(TYPE.buildGuide(1, parameters)[0].question);
 });

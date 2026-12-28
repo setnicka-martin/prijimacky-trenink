@@ -4,7 +4,7 @@ import {
   FIRST_ATTEMPTS_KEPT, PARAMETERS_VERSION, addFinishedLesson, addFirstAttempt, addSeen, answerLesson, chooseNext, createLesson,
   describeLesson, drawParameters, findUnfinished, removeUnfinished,
 } from '../js/lesson.js';
-import { WAIT_DAYS, addDays, applyLesson, canRaise } from '../js/progress.js';
+import { WAIT_DAYS, addDays, applyLesson } from '../js/progress.js';
 import { randomInt } from '../js/tasks/helpers.js';
 import { taskTypes } from '../js/tasks/index.js';
 import { createRandom } from './random.js';
@@ -57,6 +57,13 @@ test('všechny posloupnosti do 8 odpovědí', () => {
   walk({ ...createLesson(), queue: ['a', 'b', 'c'] }, [], null);
 });
 
+test('s bronzem přijde místo chybné úlohy na konec nová', () => {
+  const lesson = { ...createLesson(), queue: ['a', 'b', 'c'] };
+  assert.deepEqual(answerLesson(lesson, false, true), { queue: ['b', 'c', null], answered: 1 });
+  assert.deepEqual(answerLesson(lesson, false, false), { queue: ['b', 'c', 'a'], answered: 1 });
+  assert.deepEqual(answerLesson(lesson, true, true), { queue: ['b', 'c'], answered: 1 });
+});
+
 test('další lekce: 39 bronzů, pak stříbra a zlata, vždy podle obtížnosti a pořadí témat', () => {
   const stars = {};
   let today = TODAY;
@@ -66,7 +73,7 @@ test('další lekce: 39 bronzů, pak stříbra a zlata, vždy podle obtížnosti
       const { typeId, level } = chooseNext(stars, {}, TYPE_IDS, today, assert.fail);
       chosen.push(`${level} ${typeId}`);
       // Jen vybraná hvězda, potvrzení lehčích by pořadí zkrátilo.
-      stars[typeId] = applyLesson(stars, TYPE_IDS, typeId, level, false, today)
+      stars[typeId] = applyLesson(stars, TYPE_IDS, typeId, level, today)
         .map((after, i) => (i === level ? after : stars[typeId]?.[i] ?? star(0)));
       assert.equal(stars[typeId][level].color, color);
     }
@@ -82,6 +89,18 @@ test('další lekce přeskočí stříbro získané ručně dřív a hvězdu př
   assert.deepEqual(chooseNext(stars, {}, TYPE_IDS, TODAY, assert.fail), { typeId: ORDER[2], level: 0 });
 });
 
+test('zbylé téma je přeskočené nebo čeká: na řadě je další obtížnost téže barvy, nikdy vyšší barva', () => {
+  const choose = (stars, today = TODAY) => chooseNext(stars, {}, TYPE_IDS, today, assert.fail);
+  const skipped = createStars(star(1, TODAY), star(0), star(0));
+  skipped[ORDER[3]][0] = star(0);
+  assert.deepEqual(choose(skipped), { typeId: ORDER[3], level: 0 });
+  skipped[ORDER[3]][0].skipped = TODAY;
+  assert.deepEqual(choose(skipped), { typeId: ORDER[0], level: 1 });
+  assert.deepEqual(choose(skipped, LATER), { typeId: ORDER[3], level: 0 });
+  const waiting = createStars(star(2, TODAY), star(1, LATER), star(1, TODAY));
+  assert.deepEqual(choose(waiting), { typeId: ORDER[0], level: 2 });
+});
+
 test('když je vše zlaté, další lekce je kterákoli', () => {
   const stars = createStars(star(3), star(3), star(3));
   const random = createRandom(1);
@@ -95,11 +114,10 @@ test('když je vše zlaté, další lekce je kterákoli', () => {
 
 test('když nejnižší barva čeká na odstup, další lekce nezvýší vyšší barvu', () => {
   const stars = createStars(star(2, TODAY), star(1, LATER), star(1, LATER));
-  assert.ok(canRaise(stars, TYPE_IDS, ORDER[0], 0, TODAY));
   const random = createRandom(1);
   for (let i = 0; i < 500; i++) {
     const { typeId, level } = chooseNext(stars, {}, TYPE_IDS, TODAY, random);
-    assert.equal(canRaise(stars, TYPE_IDS, typeId, level, TODAY), false);
+    assert.deepEqual(applyLesson(stars, TYPE_IDS, typeId, level, TODAY), stars[typeId]);
   }
 });
 
@@ -186,18 +204,6 @@ for (const [name, results, share] of [
     assert.ok(Math.abs(actual - share) < 0.04, `podíl ${actual}, očekávaný ${share}`);
   });
 }
-
-test('losování nevybere lekci, která hvězdu zvýší, ani když má nejvíc chyb', () => {
-  const stars = createStars(star(2, TODAY), star(1, LATER), star(1, LATER));
-  const firstAttempts = createFirstAttempts(FLAWLESS);
-  firstAttempts[ORDER[0]] = [FAILED, FLAWLESS, FLAWLESS];
-  assert.ok(canRaise(stars, TYPE_IDS, ORDER[0], 0, TODAY));
-  const random = createRandom(1);
-  for (let i = 0; i < 500; i++) {
-    const { typeId, level } = chooseNext(stars, firstAttempts, TYPE_IDS, TODAY, random);
-    assert.equal(canRaise(stars, TYPE_IDS, typeId, level, TODAY), false);
-  }
-});
 
 test('losování nevybere přeskočené téma, ani když má nejvíc chyb', () => {
   const stars = createStars(star(1, LATER), star(1, LATER), star(1, LATER));

@@ -109,7 +109,7 @@ function isUnfinishedLesson(lesson) {
     && typeof lesson.typeId === 'string'
     && isIntegerBetween(lesson.level, 0, 2)
     && Number.isInteger(lesson.parametersVersion)
-    && typeof lesson.isNext === 'boolean'
+    && (lesson.starMoney === undefined || (Number.isInteger(lesson.starMoney) && lesson.starMoney >= 0))
     && Number.isInteger(lesson.answered) && lesson.answered > 0
     && isDateKey(lesson.day)
     && Array.isArray(lesson.queue) && isIntegerBetween(lesson.queue.length, 1, 3)

@@ -33,7 +33,7 @@ test('první lekce s chybou vrátí chybnou úlohu a dá bronzovou hvězdu', asy
   expect(texts[3]).toBe(texts[1]);
 
   await expect(page.getByRole('heading', { name: 'Lekce je splněná!' })).toBeVisible();
-  await expect(page.getByText('★ +10 Lehká: bronzová hvězda')).toBeVisible();
+  await expect(page.getByText('★ +10 za hvězdu, bronz: Lehká')).toBeVisible();
   await backToOverview(page);
   await expect(page.getByRole('button', { name: 'Cvičný typ 1' }).getByLabel('Lehká: bronzová')).toBeVisible();
   await expect(page.getByLabel('Lehká: bronzová')).toHaveCount(1);
@@ -84,7 +84,7 @@ test('chyba ukáže výsledek a postup, opuštěná lekce hvězdu ani řadu nezm
   await expect(page.getByText('✗ Chybně, správná odpověď: C) správná')).toBeVisible();
   await expect(page.getByText('Druhý krok postupu')).toBeVisible();
   await expect(page.getByText('Splněno 0 ze 3 · zbývají 3 · zodpovězeno 1')).toBeVisible();
-  await expect(page.getByText('Úloha se na konci lekce vrátí.')).toBeVisible();
+  await expect(page.getByText('Místo této úlohy přijde na konci lekce nová.')).toBeVisible();
   await expect(submit).toHaveCount(0);
 
   await backToOverview(page);
@@ -94,11 +94,30 @@ test('chyba ukáže výsledek a postup, opuštěná lekce hvězdu ani řadu nezm
   expect(saved.days).toEqual({});
 });
 
-test('téma jde přeskočit hned od první úlohy a zůstane zvýrazněné', async ({ page }) => {
+test('s bronzem přijde po chybě nová úloha a dokončená lekce dá stříbro', async ({ page }) => {
+  const stars = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map(i => [`practice-${i}`, Array(3).fill(star(1, '2027-01-10'))]));
+  await openWithProgress(page, { version: 2, stars, days: {}, seen: {} });
+  await page.getByRole('button', { name: 'Další lekce 30 mincí' }).click();
+  const texts = [];
+  for (const [i, isCorrect] of [false, true, true, true].entries()) {
+    if (i > 0) await page.getByRole('button', { name: 'Další úloha' }).click();
+    texts.push(await page.getByText(/^Cvičná úloha/).textContent());
+    await answer(page, isCorrect);
+  }
+  expect(new Set(texts).size).toBe(4);
+  await expect(page.getByText('★ +20 za hvězdu, stříbro: Lehká')).toBeVisible();
+  const state = JSON.parse(await readProgress(page));
+  expect(state.money).toBe(30);
+  expect(state.firstAttempts['practice-1'][0]).toEqual([false, true, true, true]);
+});
+
+test('téma jde přeskočit hned od první úlohy a zůstane označené textem Přeskočeno', async ({ page }) => {
   await page.goto('./');
   await page.getByRole('button', { name: 'Další lekce' }).click();
   await page.clock.fastForward(500);
   await page.getByRole('button', { name: 'Teď přeskočit, chci jiné téma' }).click();
+  await expect(page.getByRole('heading', { name: 'Přeskočeno: Cvičný typ 1' })).toBeVisible();
+  await page.getByRole('button', { name: 'Další lekce 20 mincí' }).click();
   await expect(page.getByRole('heading', { name: 'Cvičný typ 2' })).toBeVisible();
   await backToOverview(page);
   await expect(page.getByRole('button', { name: 'Cvičný typ 1' })).toContainText('Přeskočeno: Lehká');

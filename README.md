@@ -8,13 +8,13 @@ Trénink s generovanými úlohami ve třech obtížnostech. Má dva moduly:
 **[Spustit aplikaci](https://setnicka-martin.github.io/prijimacky-trenink/)**
 
 - Modul se vybírá při prvním spuštění a dá se změnit v `Nastavení`. Každý má vlastní hvězdy a řadu dnů.
-- Cvičí se po lekcích o 3 úlohách. Chybná úloha se vrací, dokud není správně.
+- Cvičí se po lekcích o 3 úlohách. Dokud nemá obtížnost bronz, chybná úloha se vrací, dokud není správně. Potom místo ní přijde nová a lekce končí třemi úlohami správně napoprvé.
 - Rozdělanou lekci jde dokončit týž den. Téma jde přeskočit hned od první úlohy, `Další lekce` ho nabídne zase až další den.
-- U úloh `Společná práce` jde spustit průvodce tlačítkem `Ukaž mi, jak na to`. Projde úlohu po malých krocích a lekce pak dá stejnou úlohu s jinými čísly. Mince, hvězdy ani statistiku průvodce nemění.
+- U úloh `Společná práce` jde spustit průvodce tlačítkem `Ukaž mi, jak na to`. Jde to i po chybě a po přeskočení tématu. Projde úlohu po malých krocích a lekce pak dá stejnou úlohu s jinými čísly. Mince, hvězdy ani statistiku průvodce nemění.
 - U každého tématu a obtížnosti je vidět, kolik lekcí dítě splnilo a kolik z posledních 12 úloh mělo správně napoprvé. Počítá se od nuly, lekce splněné ve starší verzi aplikace v počtu nejsou.
 - Když žádná hvězda není na řadě, třeba když jsou všechny zlaté, `Další lekce` losuje a častěji vybírá lekce s více chybami.
-- Za lekce jsou bronzové, stříbrné a zlaté hvězdy a řada dnů.
-- Za splněnou lekci a za novou barvu hvězdy v obtížnosti, kterou lekce cvičila, jsou mince. Za ně si dítě kupuje věci v `Šatníku`: vybere si postavu holky nebo kluka s barvou vlasů, obléká ji do koupených věcí a mění jí účes. Na výběr je 24 věcí a 10 účesů, z toho 2 účesy zdarma. Mince i šatník má každý modul vlastní.
+- Za lekce jsou bronzové, stříbrné a zlaté hvězdy a řada dnů. Vyšší barva jde získat, až když je nižší ve všech tématech a obtížnostech.
+- Lekce, která zvýší hvězdu, je výzva: vynese 10 mincí a k tomu 10 za každý získaný bronz, 20 za stříbro a 30 za zlato, i v lehčích obtížnostech. Ostatní lekce vynesou 5. Za mince si dítě kupuje věci v `Šatníku`: vybere si postavu holky nebo kluka s barvou vlasů, obléká ji do koupených věcí a mění jí účes. Na výběr je 24 věcí a 10 účesů, z toho 2 účesy zdarma. Mince i šatník má každý modul vlastní.
 - Funguje offline a bez účtu, nic neodesílá.
 - Je určená pro Chrome na Androidu a na počítači.
 

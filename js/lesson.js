@@ -1,5 +1,5 @@
 // Průběh lekce, výběr další lekce a losování úloh, které se neopakují.
-import { canRaise, getTypeStars, isDue } from './progress.js';
+import { canRaise, getTypeStars } from './progress.js';
 import { pick, plural } from './tasks/helpers.js';
 
 export const LESSON_SIZE = 3;
@@ -16,10 +16,10 @@ export function createLesson() {
   return { queue: Array(LESSON_SIZE).fill(null), answered: 0 };
 }
 
-// Správná úloha z fronty vypadne, chybná jde na konec. Prázdná fronta = hotová lekce.
-export function answerLesson(lesson, isCorrect) {
+// Správná úloha z fronty vypadne. Místo chybné přijde na konec nová, bez bronzu se na konec vrátí ta chybná. Prázdná fronta = hotová lekce.
+export function answerLesson(lesson, isCorrect, hasBronze) {
   const [task, ...rest] = lesson.queue;
-  const queue = isCorrect ? rest : [...rest, task];
+  const queue = isCorrect ? rest : [...rest, hasBronze ? null : task];
   return { ...lesson, queue, answered: lesson.answered + 1 };
 }
 
@@ -39,19 +39,14 @@ export function describeLesson({ queue, answered }) {
   return `Splněno ${LESSON_SIZE - left} ze ${LESSON_SIZE} · ${plural(left, 'zbývá', 'zbývají', 'zbývá')} ${left} · zodpovězeno ${answered}`;
 }
 
-// Téma a obtížnost pro tlačítko Další lekce, undefined, když jsou dnes přeskočená všechna témata.
+// Lekce pro tlačítko Další lekce: první, která zvýší hvězdu, lehké obtížnosti napřed. Když žádná není, losuje.
+// Přeskočená lekce vyřadí na ten den celé téma. undefined = přeskočená jsou všechna.
 export function chooseNext(stars, firstAttempts, typeIds, today, random) {
-  const all = [0, 1, 2].flatMap(level => typeIds.map(typeId => ({ typeId, level })));
-  const getStar = ({ typeId, level }) => getTypeStars(stars, typeId)[level];
-  const lowest = Math.min(...all.map(item => getStar(item).color));
-  // Přeskočená lekce vyřadí na ten den celé téma, ve všech obtížnostech.
-  const offered = all.filter(({ typeId }) => !getTypeStars(stars, typeId).some(star => star.skipped === today));
-  const next = offered.find(item => getStar(item).color === lowest && isDue(getStar(item), today));
-  if (next) return next;
-  // Lekce hvězdu nezmění, vyšší barva se tak nerozdá mimo pořadí.
-  const candidates = offered.filter(({ typeId, level }) => !canRaise(stars, typeIds, typeId, level, today));
-  // Každá lekce je v seznamu tolikrát, kolik je její váha.
-  return pick(random, candidates.flatMap(item => Array(getWeight(firstAttempts[item.typeId]?.[item.level] ?? [])).fill(item)));
+  const offeredIds = typeIds.filter(typeId => !getTypeStars(stars, typeId).some(star => star.skipped === today));
+  const offered = [0, 1, 2].flatMap(level => offeredIds.map(typeId => ({ typeId, level })));
+  return offered.find(({ typeId, level }) => canRaise(stars, typeIds, typeId, level, today))
+    // Každá lekce je v seznamu tolikrát, kolik je její váha.
+    ?? pick(random, offered.flatMap(item => Array(getWeight(firstAttempts[item.typeId]?.[item.level] ?? [])).fill(item)));
 }
 
 function getWeight(results) {
