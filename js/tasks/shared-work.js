@@ -73,7 +73,7 @@ function buildOne({ theme, ask, minutes, pieces, times }) {
   if (ask === 'pieces') {
     return {
       text: `${rate} Pracuje pořád stejně rychle.`,
-      questions: [{ label: `Kolik ${theme.many} ${theme.does} za ${formatMinutes(allMinutes)}?`, unit: theme.many, answer: allPieces }],
+      questions: [{ label: `Kolik ${theme.many} ${theme.does} za ${formatMinutes(allMinutes)}?`, answer: allPieces }],
       solution: [
         `Čas je ${allMinutes} : ${minutes} = ${divide(allMinutes, minutes)}krát delší.`,
         `Práce je také ${times}krát více: ${pieces} · ${times} = ${formatNumber(allPieces)}.`,
@@ -99,8 +99,8 @@ function buildTwo({ theme, minutes, parts, unit, times }) {
       `${theme.second} přitom ${theme.does} o ${PART_NAMES[parts]} více než první. ` +
       'Pracují pořád stejně rychle.',
     questions: [
-      { label: `Kolik ${theme.many} ${theme.does} ${theme.first.toLowerCase()} za ${formatMinutes(minutes)}?`, unit: theme.many, answer: first },
-      { label: `Kolik ${theme.many} ${theme.does} ${theme.second.toLowerCase()} za ${formatMinutes(allMinutes)}?`, unit: theme.many, answer },
+      { label: `Kolik ${theme.many} ${theme.does} ${theme.first.toLowerCase()} za ${formatMinutes(minutes)}?`, answer: first },
+      { label: `Kolik ${theme.many} ${theme.does} ${theme.second.toLowerCase()} za ${formatMinutes(allMinutes)}?`, answer },
     ],
     solution: [
       ...steps,
@@ -126,8 +126,8 @@ function buildThree({ theme, minutes, times, parts, unit, slow, split, count }) 
       `${theme.second} přitom ${theme.does} o ${PART_NAMES[parts]} více než první. ` +
       'Pracují pořád stejně rychle.',
     questions: [
-      { label: `Kolik ${theme.many} ${theme.does} ${theme.third.toLowerCase()} za ${formatMinutes(allMinutes)}?`, unit: theme.many, answer: slowLonger },
-      { label: `Kolik ${theme.many} ${theme.does} ${theme.first.toLowerCase()} za ${formatMinutes(minutes)}?`, unit: theme.many, answer: first },
+      { label: `Kolik ${theme.many} ${theme.does} ${theme.third.toLowerCase()} za ${formatMinutes(allMinutes)}?`, answer: slowLonger },
+      { label: `Kolik ${theme.many} ${theme.does} ${theme.first.toLowerCase()} za ${formatMinutes(minutes)}?`, answer: first },
       { label: `Za kolik minut ${theme.does} ${theme.second.toLowerCase()} ${formatPieces(wanted, theme)}?`, unit: 'min', answer },
     ],
     solution: [

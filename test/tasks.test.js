@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import { DEFAULT_SCHEDULE, parseSchedule } from '../js/schedule.js';
 import { modules } from '../js/modules.js';
 import { PARAMETERS_VERSION } from '../js/lesson.js';
+import { formatNumber } from '../js/tasks/helpers.js';
+import { checkCzech } from './czech-texts.js';
 import { createRandom } from './random.js';
 
 const events = parseSchedule(DEFAULT_SCHEDULE);
@@ -34,7 +36,7 @@ test('změněné úlohy mají nové číslo verze parametrů', () => {
       }
     }
   }
-  assert.deepEqual([PARAMETERS_VERSION, hash.digest('hex').slice(0, 12)], [2, 'c2d28fa35f77'],
+  assert.deepEqual([PARAMETERS_VERSION, hash.digest('hex').slice(0, 12)], [3, '80c753587abb'],
     'Úlohy se změnily: zvyš PARAMETERS_VERSION v js/lesson.js a přepiš tady číslo i otisk.');
 });
 
@@ -43,7 +45,7 @@ function checkTask(task) {
   assert.ok(task.solution.length > 0);
   task.solution.forEach(checkText);
   assert.ok(task.questions.length > 0);
-  for (const { label, choices, answer } of task.questions) {
+  for (const { label, choices, unit, answer } of task.questions) {
     checkText(label);
     if (choices) {
       choices.forEach(checkText);
@@ -51,6 +53,8 @@ function checkTask(task) {
       assert.ok(choices.includes(answer));
     } else {
       assert.ok(Number.isInteger(answer) && answer >= 0 && answer <= 1_000_000, `odpověď ${answer}`);
+      // Takto správnou odpověď ukáže aplikace.
+      if (unit) checkText(`${formatNumber(answer)} ${unit}`);
     }
   }
 }
@@ -59,7 +63,5 @@ function checkText(text) {
   assert.equal(typeof text, 'string');
   assert.ok(text.trim());
   assert.doesNotMatch(text, /undefined|NaN|null|\[object/);
-  for (const [found, count, word] of text.matchAll(/(\d+) (minut\p{L}*)/gu)) {
-    assert.equal(word, { 1: 'minutu', 2: 'minuty', 3: 'minuty', 4: 'minuty' }[count] ?? 'minut', `${found}: ${text}`);
-  }
+  checkCzech(text);
 }

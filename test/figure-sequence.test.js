@@ -52,9 +52,6 @@ function forRandomTasks(level, check) {
     kinds.add(parameters.kind);
     const pieces = task.picture.match(/<(?:circle|path) [^>]+>/g);
     assert.equal(new Set(pieces).size, pieces.length, 'dílky se nepřekrývají');
-    for (const text of [task.text, ...task.questions.map(({ label }) => label), ...task.solution]) {
-      assert.doesNotMatch(text, /(?<!\d)[1-4] (puntíků|dřívek)/);
-    }
     check(parameters, task, pieces, task.questions.map(question => question.answer), JSON.stringify(parameters));
   }
   assert.equal(kinds.size, 3, 'vylosují se všechny druhy');

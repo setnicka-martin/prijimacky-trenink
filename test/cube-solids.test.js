@@ -4,7 +4,6 @@ import { build, drawParameters } from '../js/tasks/cube-solids.js';
 import { createRandom } from './random.js';
 
 const getAnswers = task => task.questions.map(question => question.answer);
-const isFew = count => count >= 2 && count <= 4;
 
 // Shodnost těles jinou cestou než generátor: všech 24 otočení jako permutace os se znaménky a determinantem 1.
 const ROTATIONS = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]].flatMap((axes, i) =>
@@ -43,15 +42,11 @@ function countVisible(body, cube, getPoint) {
   return visible;
 }
 
-const checkGlued = isRight => ({ guide, choices }, { solution }) => {
+const checkGlued = isRight => ({ guide, choices }) => {
   for (const body of [guide, ...choices]) {
     for (const cube of body) {
       assert.ok(FACES.some(face => countVisible(body, cube, face) >= 50), `není dost vidět: ${JSON.stringify([body, cube])}`);
     }
-  }
-  for (const [found, verb, count, noun] of solution.join(' ').matchAll(/se (dotýk\p{L}+) (\d+) (krychlič\p{L}+)/gu)) {
-    const expected = isFew(Number(count)) ? ['dotýkají', 'krychličky'] : ['dotýká', count === '1' ? 'krychlička' : 'krychliček'];
-    assert.deepEqual([verb, noun], expected, found);
   }
   const right = choices.filter(body => isRight(isSame(guide, body)));
   assert.equal(right.length, 1);

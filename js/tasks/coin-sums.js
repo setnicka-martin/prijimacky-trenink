@@ -149,7 +149,7 @@ function buildWays({ values, amount }) {
       ...largeCounts.map(count => {
         const rest = subtract(amount, multiply(count, large));
         const middles = ways.filter(way => way[2] === count).map(way => way[1]);
-        return `Počet ${count}: zbývá ${rest} Kč. Mincí s hodnotou ${middle} Kč může být ${middles.length === 1 ? 'jen ' : ''}${joinOr(middles)}, ` +
+        return `Počet ${count}: ${plural(rest, 'zbývá', 'zbývají', 'zbývá')} ${rest} Kč. Mincí s hodnotou ${middle} Kč může být ${middles.length === 1 ? 'jen ' : ''}${joinOr(middles)}, ` +
           `to ${plural(middles.length, 'je', 'jsou', 'je')} ${middles.length} ${plural(middles.length, 'způsob', 'způsoby', 'způsobů')}.`;
       }),
       `Dohromady ${ways.length} ${plural(ways.length, 'způsob', 'způsoby', 'způsobů')}.`,

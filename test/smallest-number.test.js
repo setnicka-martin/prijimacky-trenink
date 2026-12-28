@@ -20,10 +20,7 @@ test('cena od tisíce má v postupu pevnou mezeru', () => {
 });
 
 const CHECKS = {
-  boxes: ({ size, count }, { text }) => {
-    assert.match(text, isFew(size) ? / se vejdou nejvýše \d (vejce|děti|fotky|knihy)\.$/ : / se vejde nejvýše \d (vajec|dětí|fotek|knih)\.$/);
-    return [range(1, 100).find(boxes => boxes * size >= count)];
-  },
+  boxes: ({ size, count }) => [range(1, 100).find(boxes => boxes * size >= count)],
   common: ({ first, second }) => [range(1, 200).find(n => n % first === 0 && n % second === 0)],
   exchange: ({ points, stickers, wanted }, { text, solution }) => {
     assert.ok(text.includes(isFew(points) ? ` za každé ${points} body ` : ` za každých ${points} bodů `), text);
@@ -32,17 +29,13 @@ const CHECKS = {
     return [range(1, 1000).find(n => Math.floor(n / points) * stickers >= wanted)];
   },
   rest: ({ first, second, rest }) => [range(second, 500).find(n => n % first === rest && n % second === rest)],
-  prizes: ({ stickerPoints, stickers, posterPoints, posters, times }, { solution }) => {
-    for (const [found, count, word] of solution.join(' ').matchAll(/(\d+) (plakát\p{L}*|samolep\p{L}*|bod\p{L}*)/gu)) {
-      assert.ok((isFew(Number(count)) ? ['plakáty', 'samolepky', 'body'] : ['plakátů', 'samolepek', 'bodů']).includes(word), found);
-    }
+  prizes: ({ stickerPoints, stickers, posterPoints, posters, times }) => {
     // Všechny dvojice počtů výměn, které dají správný poměr samolepek a plakátů.
     const totals = range(1, 60).flatMap(a => range(1, 60)
       .filter(b => a * stickers === times * b * posters).map(b => a * stickerPoints + b * posterPoints));
     return [Math.min(...totals)];
   },
-  cheapest: ({ small, large, smallPrice, largePrice, wanted }, { solution }) => {
-    assert.doesNotMatch(solution.join(' '), /\d{4}/);
+  cheapest: ({ small, large, smallPrice, largePrice, wanted }) => {
     return [Math.min(...range(0, 30).flatMap(a => range(0, 30)
       .filter(b => a * small + b * large >= wanted).map(b => a * smallPrice + b * largePrice)))];
   },

@@ -211,7 +211,7 @@ function explainFind(count, total, rest, items) {
   return [
     `1. obrazec má ${first} ${plural(first, ...items)}, každý další o ${step} více.`,
     `Bez prvního obrazce zbývá ${total} − ${first} = ${added}.`,
-    `${added} : ${step} = ${steps}${rest > 0 ? ` a zbude ${rest}` : ''}, za prvním obrazcem je tedy ještě ${steps} dalších.`,
+    `${added} : ${step} = ${steps}${rest > 0 ? ` a ${plural(rest, 'zbude', 'zbudou', 'zbude')} ${rest}` : ''}, za prvním obrazcem je tedy ještě ${steps} dalších.`,
     `Pořadí obrazce: ${steps} + 1 = ${add(steps, 1)}.`,
   ];
 }

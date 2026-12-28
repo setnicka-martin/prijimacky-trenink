@@ -9,7 +9,7 @@ export const FIRST_ATTEMPTS_KEPT = 12;
 // Lekce bez výsledků se losuje jako lekce se 3 chybami, jinak by zapadla za lekcemi, které už chyby mají.
 const WEIGHT_WITHOUT_RESULTS = 4;
 // Zvyš při každé změně parametrů úloh nebo jejich významu. Lekce rozdělaná s jiným číslem začne znovu.
-export const PARAMETERS_VERSION = 2;
+export const PARAMETERS_VERSION = 3;
 
 // Fronta úloh, null je úloha, která se vylosuje až při zobrazení.
 export function createLesson() {
