@@ -7,6 +7,7 @@ import * as gridArea from './grid-area.js';
 import * as timeWordProblem from './time-word-problem.js';
 import * as figureSequence from './figure-sequence.js';
 import * as sharedWork from './shared-work.js';
+import { buildGuide as buildSharedWorkGuide } from './shared-work-guide.js';
 import * as coinSums from './coin-sums.js';
 import * as directProportion from './direct-proportion.js';
 import * as perimeter from './perimeter.js';
@@ -21,7 +22,7 @@ export const taskTypes = [
   gridArea,
   timeWordProblem,
   figureSequence,
-  sharedWork,
+  { ...sharedWork, buildGuide: buildSharedWorkGuide },
   coinSums,
   directProportion,
   perimeter,

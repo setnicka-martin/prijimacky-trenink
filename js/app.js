@@ -10,7 +10,7 @@ import {
 import { modules } from './modules.js';
 import { exportState, getMoney, getSchedule, importState, loadModuleId, loadState, saveModuleId, saveState } from './state.js';
 import { parseSchedule } from './schedule.js';
-import { formatNumber, plural } from './tasks/helpers.js';
+import { formatNumber, plural, shuffle } from './tasks/helpers.js';
 import { COIN, FIGURES, HAIR_COLORS, KINDS, drawFigure, drawItem, getHairstyle, items } from './wardrobe.js';
 
 const COLOR_NAMES = ['zatím nezískaná', 'bronzová', 'stříbrná', 'zlatá'];
@@ -18,7 +18,8 @@ const NEXT_COLOR_NAMES = ['bronz', 'stříbro', 'zlato'];
 const FIGURE_NAMES = { girl: 'Holka', boy: 'Kluk' };
 const HAIR_NAMES = { blond: 'blond', brown: 'hnědé', black: 'černé', red: 'zrzavé' };
 const MASTER_NAMES = ['', 'Mistr', 'Stříbrný mistr', 'Zlatý mistr'];
-// Prodleva v ms, než tlačítko přeskočení po zobrazení začne reagovat. Druhé z rychlých klepnutí by jinak přeskočilo i další téma.
+// Prodleva v ms, než tlačítko přeskočení, průvodce a jeho volby po zobrazení začnou reagovat.
+// Druhé z rychlých klepnutí by jinak přeskočilo i další téma nebo krok.
 const TAP_DELAY = 500;
 
 // Výpočet v textu úlohy, např. „2 · (5 + 3) = 16“, i s příponou nebo tečkou hned za ním.
@@ -402,6 +403,149 @@ function createSkipButton() {
   });
 }
 
+// Tlačítko průvodce, jen u témat, která ho mají. index je místo úlohy ve frontě.
+function createGuideButtons(index) {
+  return lesson.type.buildGuide ? [createDelayedButton('Ukaž mi, jak na to', () => openGuide(index))] : [];
+}
+
+// Otevře průvodce úlohou, která je ve frontě na místě index. Právě zobrazená úloha má 0, jde to proto i hned po startLesson.
+function openGuide(index) {
+  if (!readState()) return;
+  const { type, level, queue } = lesson;
+  const { parameters } = queue[index];
+  // Úlohu, jejíž řešení průvodce ukáže, nahradí už teď. Zavření aplikace uprostřed ji proto nevrátí.
+  queue[index] = drawParameters({ drawParameters: () => type.drawSimilar(level, parameters, Math.random) }, level, state.seen[type.id]?.[level] ?? []);
+  keepUnfinished();
+  saveState(localStorage, state);
+  showGuide(type.build(level, parameters), type.buildGuide(level, parameters));
+}
+
+// Průvodce na jedné stránce: hotové kroky jako řádky, které jde rozkliknout, a pod nimi aktuální krok. Nic neukládá.
+function showGuide(task, steps) {
+  const done = element('div', { className: 'steps' });
+  const current = element('div', { className: 'step', tabIndex: -1 });
+  // Kdy se naposledy změnil obsah. Tlačítka se tím posunou, prodleva proto běží znovu.
+  const shown = { at: 0 };
+  // Obrázek je vlastní SVG z průvodce, ne cizí vstup.
+  const setPicture = (node, svg) => {
+    node.innerHTML = svg;
+    return node;
+  };
+  // Posune stránku na aktuální krok, nad ním zůstane vidět řádek předchozího. Prvek node bude vidět vždy.
+  const scrollToStep = node => {
+    (done.querySelector('details:last-of-type') ?? main).scrollIntoView();
+    node?.scrollIntoView({ block: 'nearest' });
+  };
+
+  const showStep = (index, explanation) => {
+    const step = steps[index];
+    if (step && step.part !== steps[index - 1]?.part) done.append(element('h2', {}, step.part));
+    // Proč byla předchozí volba správná. S další volbou zmizí, aby zbylo místo.
+    const praise = element('p', { className: 'good' }, ...createText(explanation));
+    if (step) current.replaceChildren(praise, ...createStep(step, index, praise));
+    else {
+      current.replaceChildren(praise,
+        setPicture(element('div', {}), steps.at(-1).donePicture),
+        element('h2', {}, 'Máš to! Zkouška vyšla a úloha je vyřešená.'),
+        createDelayedButton('Zkusit další úlohu', showTask, 'primary', shown));
+    }
+    shown.at = performance.now();
+    // Klávesnice telefonu se zavře a Tab pokračuje v novém kroku.
+    current.focus({ preventScroll: true });
+    scrollToStep();
+  };
+
+  const createStep = (step, index, praise) => {
+    const [right] = step.choices;
+    const picture = setPicture(element('div', {}), step.picture);
+    const message = element('p', { className: 'bad', role: 'status' });
+    const answers = element('div', {});
+    const finish = explanation => {
+      const [name, value] = step.known;
+      done.append(element('details', {},
+        element('summary', {}, `✓ ${name}: `, ...createText(value)),
+        setPicture(element('div', {}), step.picture),
+        element('p', {}, ...createText(step.question)),
+        element('p', { className: 'good' }, '✓ ', ...createText(right.text)),
+        element('p', {}, ...createText(right.reason))));
+      showStep(index + 1, explanation);
+    };
+
+    // Výpočet napíše dítě samo. Po první chybě dostane radu, po druhé výsledek.
+    const showCalculation = position => {
+      const { expression, result, picture: svg } = step.calculations[position];
+      const showNext = () => (position + 1 < step.calculations.length ? showCalculation(position + 1) : finish(''));
+      let hasMistake = false;
+      setPicture(picture, svg);
+      message.textContent = '';
+      const { block, inputs: [input], read } = createNumberQuestion({ label: `${expression} =` }, 0);
+      input.maxLength = 6;
+      const submit = element('button', { type: 'submit', className: 'primary', disabled: true }, 'Zkontrolovat');
+      const form = element('form', { noValidate: true, autocomplete: 'off' }, message, block, submit);
+      form.addEventListener('input', () => {
+        submit.disabled = read() === null;
+      });
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        const value = read();
+        if (value === result) {
+          showNext();
+          return;
+        }
+        shown.at = performance.now();
+        if (hasMistake) {
+          const next = createDelayedButton('Pokračovat', showNext, 'primary', shown);
+          form.replaceWith(element('p', { role: 'status' }, 'Vyjde ', ...createText(`${expression} = ${formatNumber(result)}.`)), next);
+          next.focus();
+          return;
+        }
+        hasMistake = true;
+        message.textContent = `${formatNumber(value)} je ${value > result ? 'moc, zkus menší' : 'málo, zkus větší'} číslo.`;
+        // Prázdné pole nejde odeslat, dvojí klepnutí proto není druhá chyba. Klávesnice telefonu zůstane otevřená.
+        input.value = '';
+        submit.disabled = true;
+        form.scrollIntoView({ block: 'nearest' });
+        input.focus();
+      });
+      answers.replaceChildren(
+        element('p', { className: 'good' }, '✓ ', ...createText(right.text)),
+        element('p', {}, ...createText(right.reason)),
+        form);
+      shown.at = performance.now();
+      scrollToStep(form);
+    };
+
+    answers.append(message, ...shuffle(Math.random, step.choices).map(choice => {
+      const node = createDelayedButton('', () => {
+        praise.remove();
+        if (choice === right) {
+          if (step.calculations.length > 0) showCalculation(0);
+          else finish(right.reason);
+          return;
+        }
+        setPicture(picture, choice.picture);
+        message.textContent = choice.reason;
+        shown.at = performance.now();
+        scrollToStep(message);
+      }, '', shown);
+      node.append(...createText(choice.text));
+      return node;
+    }));
+    return [
+      element('p', { className: 'note' }, step.position),
+      element('details', { open: step.part !== steps[index - 1]?.part }, element('summary', {}, 'Zadání'), element('p', {}, ...createText(task.text)),
+        ...task.questions.map(({ label }, i) => element('p', {}, ...createText(task.questions.length > 1 ? `${'abc'[i]}) ${label}` : label)))),
+      picture,
+      element('h3', {}, ...createText(step.question)),
+      answers,
+      createDelayedButton('Ukončit průvodce', showTask, '', shown),
+    ];
+  };
+
+  show('guide', backButton(), done, current);
+  showStep(0, '');
+}
+
 function showTask() {
   if (!readState()) return;
   const { type, level, queue } = lesson;
@@ -420,7 +564,7 @@ function showTask() {
   const progress = element('p', { className: 'note' }, describeLesson(lesson));
   const questions = task.questions.map(createQuestion);
   const submit = element('button', { type: 'submit', className: 'primary', disabled: true }, 'Zkontrolovat');
-  const actions = element('div', {}, submit, createSkipButton());
+  const actions = element('div', {}, submit, ...createGuideButtons(0), createSkipButton());
   const form = element('form', { noValidate: true, autocomplete: 'off' },
     ...questions.map(question => question.block), actions);
   form.addEventListener('input', () => {
@@ -531,6 +675,8 @@ function showResult(task, isCorrect, progress) {
       ...(isCorrect ? [] : [element('p', {}, 'Úloha se na konci lekce vrátí.')]),
       solution,
       button('Další úloha', showTask, 'primary'),
+      // Chybná úloha je teď na konci fronty.
+      ...(isCorrect ? [] : createGuideButtons(lesson.queue.length - 1)),
       createSkipButton(),
     ]));
   main.append(result);
@@ -698,11 +844,10 @@ function backButton() {
 }
 
 // Tlačítko, které chvíli po zobrazení nereaguje, druhé z rychlých klepnutí tak neplatí.
-function createDelayedButton(text, onClick) {
-  const shownAt = performance.now();
+function createDelayedButton(text, onClick, className, shown = { at: performance.now() }) {
   return button(text, event => {
-    if (event.timeStamp - shownAt >= TAP_DELAY) onClick();
-  });
+    if (event.timeStamp - shown.at >= TAP_DELAY) onClick();
+  }, className);
 }
 
 function button(text, onClick, className = '') {

@@ -62,6 +62,11 @@ export function drawParameters(level, random) {
     slow < parts * unit && count % split !== 0 && /^[1-9]0*$/.test(String((parts + 1) * unit / split)));
 }
 
+// Stejná úloha s jinými čísly, dostane ji dítě po průvodci.
+export function drawSimilar(level, { theme, ask }, random) {
+  return { ...drawUntil(() => drawParameters(level, random), drawn => drawn.ask === ask), theme };
+}
+
 export function build(level, parameters) {
   return [buildOne, buildTwo, buildThree][level]({ ...parameters, theme: THEMES[parameters.theme] });
 }

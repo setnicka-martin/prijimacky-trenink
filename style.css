@@ -359,3 +359,32 @@ button > span {
 .solution li {
   margin: 6px 0;
 }
+
+h3 {
+  margin: 16px 0 8px;
+  font-size: 1.15rem;
+}
+
+.guide summary {
+  min-height: 48px;
+  padding: 10px 0;
+  cursor: pointer;
+}
+
+.step:focus {
+  outline: none;
+}
+
+.steps details {
+  border-bottom: 1px solid var(--line);
+}
+
+/* Výpočet a pole vedle sebe, aby se vešly nad klávesnici telefonu. */
+.guide .question label.text {
+  display: inline;
+}
+
+.guide .question input[type="text"] {
+  width: 6em;
+  margin-left: 8px;
+}

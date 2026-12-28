@@ -31,6 +31,7 @@ const FILES = [
   'js/tasks/index.js',
   'js/tasks/order-of-operations.js',
   'js/tasks/perimeter.js',
+  'js/tasks/shared-work-guide.js',
   'js/tasks/shared-work.js',
   'js/tasks/smallest-number.js',
   'js/tasks/time-word-problem.js',
