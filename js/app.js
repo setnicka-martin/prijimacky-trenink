@@ -19,7 +19,7 @@ const FIGURE_NAMES = { girl: 'Holka', boy: 'Kluk' };
 const HAIR_NAMES = { blond: 'blond', brown: 'hnědé', black: 'černé', red: 'zrzavé' };
 const MASTER_NAMES = ['', 'Mistr', 'Stříbrný mistr', 'Zlatý mistr'];
 // Prodleva v ms, než tlačítko přeskočení po zobrazení začne reagovat. Druhé z rychlých klepnutí by jinak přeskočilo i další téma.
-const SKIP_DELAY = 500;
+const TAP_DELAY = 500;
 
 // Výpočet v textu úlohy, např. „2 · (5 + 3) = 16“, i s příponou nebo tečkou hned za ním.
 const CALCULATION = /(\(?\d[\d\u00a0]*\)?(?: [+−·:=] \(?\d[\d\u00a0]*\)?)+(?: =$)?\S*)/;
@@ -391,9 +391,7 @@ function keepUnfinished() {
 
 function createSkipButton() {
   const { type, level } = lesson;
-  const shownAt = performance.now();
-  return button('Teď přeskočit, chci jiné téma', event => {
-    if (event.timeStamp - shownAt < SKIP_DELAY) return;
+  return createDelayedButton('Teď přeskočit, chci jiné téma', () => {
     if (!readState()) return;
     const today = getToday();
     const hasMistake = lesson.answered > LESSON_SIZE - lesson.queue.length;
@@ -697,6 +695,14 @@ function createStar(star, level) {
 
 function backButton() {
   return button('← Zpět na přehled', showOverview, 'back');
+}
+
+// Tlačítko, které chvíli po zobrazení nereaguje, druhé z rychlých klepnutí tak neplatí.
+function createDelayedButton(text, onClick) {
+  const shownAt = performance.now();
+  return button(text, event => {
+    if (event.timeStamp - shownAt >= TAP_DELAY) onClick();
+  });
 }
 
 function button(text, onClick, className = '') {

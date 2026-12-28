@@ -4,7 +4,7 @@ import { drawUntil, formatNumber, pick, plural, randomInt } from './helpers.js';
 export const id = 'shared-work';
 export const title = 'Společná práce';
 
-const THEMES = [
+export const THEMES = [
   {
     one: 'Tiskárna', first: 'První tiskárna', second: 'Druhá tiskárna', third: 'Třetí tiskárna',
     two: 'Dvě tiskárny', firstTwo: 'První dvě tiskárny', three: 'Tři tiskárny',
@@ -26,7 +26,7 @@ const THEMES = [
     does: 'naplní', do: 'naplní', few: 'sklenice', many: 'sklenic',
   },
 ];
-const PART_NAMES = { 2: 'polovinu', 3: 'třetinu', 4: 'čtvrtinu' };
+export const PART_NAMES = { 2: 'polovinu', 3: 'třetinu', 4: 'čtvrtinu' };
 const MINUTES = [2, 3, 4, 5, 10];
 
 export function drawParameters(level, random) {
@@ -142,7 +142,7 @@ function buildThree({ theme, minutes, times, parts, unit, slow, split, count }) 
 }
 
 // Rozdělí společnou práci prvních dvou na stejně velké díly.
-function splitWork(theme, minutes, parts, unit) {
+export function splitWork(theme, minutes, parts, unit) {
   const secondParts = add(parts, 1);
   const allParts = add(parts, secondParts);
   const both = multiply(unit, allParts);
@@ -164,14 +164,14 @@ function splitWork(theme, minutes, parts, unit) {
 }
 
 // Jediný kus se v úlohách nevyskytuje.
-function formatPieces(count, theme) {
+export function formatPieces(count, theme) {
   return `${formatNumber(count)} ${plural(count, '', theme.few, theme.many)}`;
 }
 
-function formatMinutes(count) {
+export function formatMinutes(count) {
   return `${count} ${plural(count, 'minutu', 'minuty', 'minut')}`;
 }
 
-function formatParts(count) {
+export function formatParts(count) {
   return `${count} ${plural(count, 'díl', 'díly', 'dílů')}`;
 }
