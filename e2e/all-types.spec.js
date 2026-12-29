@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { modules } from '../js/modules.js';
-import { openWithProgress, readProgress, saveScreenshot, star } from './helpers.js';
+import { backToOverview, openWithProgress, readProgress, saveScreenshot, star } from './helpers.js';
 
 for (const { id: moduleId, levelNames, taskTypes } of modules) {
   for (const type of taskTypes) {
@@ -13,6 +13,11 @@ for (const { id: moduleId, levelNames, taskTypes } of modules) {
         await page.getByRole('button', { name: new RegExp(`^${levelName}`) }).click();
         await saveScreenshot(page, testInfo, `${type.id}-${level}`);
 
+        // Úlohu řešenou po krocích projde vlastní scénář.
+        if (type.id === 'construction') {
+          await backToOverview(page);
+          continue;
+        }
         for (const input of await page.getByRole('textbox').all()) await input.fill('1');
         for (const group of await page.getByRole('group').all()) await group.getByRole('radio').first().check();
         await page.getByRole('button', { name: 'Zkontrolovat' }).click();

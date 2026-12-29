@@ -382,6 +382,34 @@ h3 {
   outline: none;
 }
 
+/* Slova, ze kterých se skládá věta. Popisek a slova jsou vedle sebe, aby se s obrázkem vešly na telefon. */
+.words {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+}
+
+.words button {
+  width: auto;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 9px;
+  text-align: center;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.actions button {
+  margin: 4px 0;
+  text-align: center;
+}
+
 .steps details {
   border-bottom: 1px solid var(--line);
 }

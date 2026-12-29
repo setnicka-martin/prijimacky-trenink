@@ -2,14 +2,15 @@
 
 Trénink s generovanými úlohami ve třech obtížnostech. Má dva moduly:
 
-- **Přijímačky:** matematika na přijímací zkoušky na osmiletá gymnázia, 13 témat.
+- **Přijímačky:** matematika na přijímací zkoušky na osmiletá gymnázia, 14 témat.
 - **Hodiny:** čtení času, 8 témat: ručičky a digitální hodiny, digitální hodiny a čas slovy, ručičky a čas slovy, čas zlomkem a slovy, činnosti a digitální hodiny, činnosti a ručičky, odpoledne, kolik bude.
 
 **[Spustit aplikaci](https://setnicka-martin.github.io/prijimacky-trenink/)**
 
 - Modul se vybírá při prvním spuštění a dá se změnit v `Nastavení`. Každý má vlastní hvězdy a řadu dnů.
 - Cvičí se po lekcích o 3 úlohách. Dokud nemá obtížnost bronz, chybná úloha se vrací, dokud není správně. Potom místo ní přijde nová a lekce končí třemi úlohami správně napoprvé.
-- Kde se odpověď vybírá z možností (`Graf` a `Slovní úloha s časem` na úrovni zkoušky, `Tělesa z krychliček`), končí lekce až třemi úlohami správně v řadě a po chybě přijde vždy nová.
+- Kde se odpověď vybírá z možností (`Graf` a `Slovní úloha s časem` na úrovni zkoušky, `Tělesa z krychliček`, `Rýsování`), končí lekce až třemi úlohami správně v řadě a po chybě přijde vždy nová.
+- `Rýsování` vede konstrukci po krocích: dítě určí, co narýsovat, prohlédne si náhled a potvrdí ho. Správně je jen konstrukce bez jediné chyby. Přesnost rýsování aplikace nenacvičí, je potřeba rýsovat i na papír.
 - Rozdělanou lekci jde dokončit týž den. Téma jde přeskočit hned od první úlohy, `Další lekce` ho nabídne zase až další den.
 - U úloh `Společná práce` jde spustit průvodce tlačítkem `Ukaž mi, jak na to`. Jde to i po chybě a po přeskočení tématu. Projde úlohu po malých krocích a lekce pak dá stejnou úlohu s jinými čísly. Mince, hvězdy ani statistiku průvodce nemění.
 - U každého tématu a obtížnosti je vidět, kolik lekcí dítě splnilo a kolik z posledních 12 úloh mělo správně napoprvé. Počítá se od nuly, lekce splněné ve starší verzi aplikace v počtu nejsou.

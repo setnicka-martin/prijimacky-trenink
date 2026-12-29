@@ -13,6 +13,7 @@ import * as directProportion from './direct-proportion.js';
 import * as perimeter from './perimeter.js';
 import * as smallestNumber from './smallest-number.js';
 import * as cubeSolids from './cube-solids.js';
+import * as construction from './construction.js';
 
 export const taskTypes = [
   orderOfOperations,
@@ -28,4 +29,5 @@ export const taskTypes = [
   perimeter,
   smallestNumber,
   cubeSolids,
+  construction,
 ];

@@ -8,6 +8,7 @@ const COUNTED = [
   ['', 'body', 'bodů'],
   ['částka', 'částky', 'částek'],
   ['číslice', 'číslice', 'číslic'],
+  ['čtverec', 'čtverce', 'čtverců'],
   ['čtvereček', 'čtverečky', 'čtverečků'],
   ['čtvrtina', 'čtvrtiny', 'čtvrtin'],
   ['', 'děti', 'dětí'],
@@ -27,6 +28,7 @@ const COUNTED = [
   ['', '', 'malých limonád'],
   ['mince/minci', 'mince', 'mincí'],
   ['minutu', 'minuty', 'minut'],
+  ['obdélník', 'obdélníky', 'obdélníků'],
   ['pastelka', 'pastelky', 'pastelek'],
   ['pětina', 'pětiny', 'pětin'],
   ['', 'plakáty', 'plakátů'],
@@ -46,6 +48,7 @@ const COUNTED = [
   ['', '', 'středních limonád'],
   ['', '', 'studentských vstupenek'],
   ['', '', 'tmavých puntíků'],
+  ['trojúhelník', 'trojúhelníky', 'trojúhelníků'],
   ['třetina', 'třetiny', 'třetin'],
   ['', 'vejce', 'vajec'],
   ['', '', 'velkých limonád'],
@@ -60,6 +63,7 @@ const OTHER = 'a aspoň až beze cm do g i je jde jsou kg km Kč m min na nebo n
 // Správnou větu, kterou test ohlásí („ze 4 krychliček“, „Eva dostane 3 samolepky“), přeformuluj, seznam kvůli ní nerozšiřuj.
 // Slovo, které tu chybí, test neohlásí. Nové sloveso, které se podle čísla mění, je nutné doplnit ručně.
 const BEFORE = [
+  ['zadání splňuje', 'zadání splňují', 'zadání splňuje'],
   ['zbude', 'zbudou', 'zbude'],
   ['zbývá', 'zbývají', 'zbývá'],
   ['dotýká', 'dotýkají', 'dotýká'],

@@ -21,6 +21,7 @@ const FILES = [
   'js/tasks/clock.js',
   'js/tasks/coin-sums.js',
   'js/tasks/column-chart.js',
+  'js/tasks/construction.js',
   'js/tasks/cube-solids.js',
   'js/tasks/digit-counting.js',
   'js/tasks/direct-proportion.js',

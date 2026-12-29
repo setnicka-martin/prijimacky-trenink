@@ -15,7 +15,7 @@ const TYPE_IDS = taskTypes.map(type => type.id);
 const ORDER = [
   'order-of-operations', 'digit-counting', 'column-chart', 'fraction-of-number',
   'grid-area', 'time-word-problem', 'figure-sequence', 'shared-work',
-  'coin-sums', 'direct-proportion', 'perimeter', 'smallest-number', 'cube-solids',
+  'coin-sums', 'direct-proportion', 'perimeter', 'smallest-number', 'cube-solids', 'construction',
 ];
 
 function star(color, from = null) {
@@ -77,12 +77,12 @@ test('s bronzem přijde místo chybné úlohy na konec nová', () => {
   assert.deepEqual(answerLesson(lesson, true, true), { queue: ['b', 'c'], answered: 1 });
 });
 
-test('další lekce: 39 bronzů, pak stříbra a zlata, vždy podle obtížnosti a pořadí témat', () => {
+test('další lekce: 42 bronzů, pak stříbra a zlata, vždy podle obtížnosti a pořadí témat', () => {
   const stars = {};
   let today = TODAY;
   for (const color of [1, 2, 3]) {
     const chosen = [];
-    for (let i = 0; i < 39; i++) {
+    for (let i = 0; i < 42; i++) {
       const { typeId, level } = chooseNext(stars, {}, TYPE_IDS, today, assert.fail);
       chosen.push(`${level} ${typeId}`);
       // Jen vybraná hvězda, potvrzení lehčích by pořadí zkrátilo.
@@ -199,8 +199,8 @@ const FLAWLESS = Array(FIRST_ATTEMPTS_KEPT).fill(true);
 const FAILED = Array(FIRST_ATTEMPTS_KEPT).fill(false);
 
 for (const [name, results, share] of [
-  ['s 11 chybami', [true, ...FAILED.slice(1)], 12 / 50],
-  ['bez výsledků', [], 4 / 42],
+  ['s 11 chybami', [true, ...FAILED.slice(1)], 12 / 53],
+  ['bez výsledků', [], 4 / 45],
 ]) {
   test(`když je vše zlaté, lekce ${name} se losuje podle své váhy a ostatní se střídají`, () => {
     const stars = createStars(star(3), star(3), star(3));
@@ -212,7 +212,7 @@ for (const [name, results, share] of [
       const { typeId, level } = chooseNext(stars, firstAttempts, TYPE_IDS, TODAY, random);
       counts[`${level} ${typeId}`] = (counts[`${level} ${typeId}`] ?? 0) + 1;
     }
-    assert.equal(Object.keys(counts).length, 39);
+    assert.equal(Object.keys(counts).length, 42);
     const actual = counts[`1 ${ORDER[2]}`] / 2400;
     assert.ok(Math.abs(actual - share) < 0.04, `podíl ${actual}, očekávaný ${share}`);
   });

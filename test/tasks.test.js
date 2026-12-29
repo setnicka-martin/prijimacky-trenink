@@ -24,7 +24,7 @@ for (const type of taskTypes) {
       for (let i = 0; i < 1000; i++) {
         const task = type.build(level, type.drawParameters(level, random, events));
         checkTask(task);
-        hasChoices ||= task.questions.some(question => question.choices);
+        hasChoices ||= (task.getStep ? getSteps(task) : task.questions).some(({ choices }) => choices);
       }
       // Hodiny mají výběr všude a řadu nikde.
       assert.equal(needsStreak(type, level), hasChoices && modules[0].taskTypes.includes(type), 'streakLevels neodpovídají úlohám s výběrem');
@@ -43,12 +43,21 @@ test('změněné úlohy mají nové číslo verze parametrů', () => {
       }
     }
   }
-  assert.deepEqual([PARAMETERS_VERSION, hash.digest('hex').slice(0, 12)], [4, 'd4e559e585ab'],
+  assert.deepEqual([PARAMETERS_VERSION, hash.digest('hex').slice(0, 12)], [5, '7d3e7c0cbb24'],
     'Úlohy se změnily: zvyš PARAMETERS_VERSION v js/lesson.js a přepiš tady číslo i otisk.');
 });
 
+// Kroky úlohy při správných odpovědích.
+function getSteps({ getStep }) {
+  const steps = [];
+  for (let step = getStep([]); step.question; step = getStep(steps.map(({ help }) => help))) steps.push(step);
+  return steps;
+}
+
 function checkTask(task) {
   checkText(task.text);
+  // Úloha řešená po krocích otázky nemá, kroky kontroluje vlastní test tématu.
+  if (task.getStep) return;
   assert.ok(task.solution.length > 0);
   task.solution.forEach(checkText);
   assert.ok(task.questions.length > 0);
