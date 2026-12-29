@@ -20,7 +20,7 @@ const KINDS = [
     arrange: { draw: drawArrange, build: buildArrange },
   },
   {
-    all: { draw: drawAll, build: buildAll },
+    all: { draw: random => ({ digit: randomInt(random, 1, 9), last: 10 * randomInt(random, 10, 19) }), build: buildAll },
     pages: { draw: random => ({ pages: randomInt(random, 101, 369) }), build: buildPages },
     containing: { draw: random => ({ digit: randomInt(random, 2, 9), last: 10 * randomInt(random, 10, 19) }), build: buildContaining },
   },
@@ -38,16 +38,6 @@ export function build(level, { kind, ...parameters }) {
 function drawArrange(random) {
   const digits = shuffle(random, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 3).sort((a, b) => a - b);
   return { digits, canRepeat: random() < 0.5 };
-}
-
-function drawAll(random) {
-  const digit = randomInt(random, 1, 9);
-  const last = 10 * randomInt(random, 10, 19);
-  const { ones, tens, total } = countAll(digit, last);
-  // Typické chyby: zapomenuté desítky nebo jednotky, vynechané či přidané číslo.
-  const mistakes = [ones, ones + 1, tens, total - 1, total + 1, total - 10, total + 10];
-  const wrong = [...new Set(mistakes)].filter(count => count > 0 && count !== total);
-  return { digit, last, wrong: shuffle(random, wrong).slice(0, 4) };
 }
 
 function buildOnes({ digit, last }) {
@@ -80,7 +70,7 @@ function buildOnesAndTens({ digit, last }) {
   };
 }
 
-function buildAll({ digit, last, wrong }) {
+function buildAll({ digit, last }) {
   const { ones, tens, hundreds, total } = countAll(digit, last);
   const solution = [
     `Jednotky: čísla ${listNumbers(digit, 10, ones)}, celkem ${ones}.`,
@@ -91,11 +81,7 @@ function buildAll({ digit, last, wrong }) {
   solution.push(`Dohromady: ${[ones, tens, ...(hundreds > 0 ? [hundreds] : [])].join(' + ')} = ${total}.`);
   return {
     text: `Napíšeme všechna čísla od 1 do ${last}.`,
-    questions: [{
-      label: `Kolikrát přitom napíšeme číslici ${digit}?`,
-      choices: [total, ...wrong].sort((a, b) => a - b).map(formatTimes),
-      answer: formatTimes(total),
-    }],
+    questions: [{ label: `Kolikrát přitom napíšeme číslici ${digit}?`, answer: total }],
     solution,
   };
 }
@@ -217,8 +203,4 @@ function describeTens(digit, last, tens) {
 function listNumbers(first, step, count) {
   const numbers = Array.from({ length: count }, (_, i) => first + i * step);
   return count > 4 ? `${numbers.slice(0, 3).join(', ')}, …, ${numbers.at(-1)}` : numbers.join(', ');
-}
-
-function formatTimes(count) {
-  return `${count}krát`;
 }

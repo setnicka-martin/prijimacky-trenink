@@ -3,6 +3,7 @@ import { drawUntil, formatNumber, pick, randomInt, shuffle } from './helpers.js'
 
 export const id = 'column-chart';
 export const title = 'Graf';
+export const streakLevels = [2];
 
 const DAYS = ['pondělí', 'úterý', 'středa', 'čtvrtek', 'pátek'];
 const ON_DAYS = ['v pondělí', 'v úterý', 've středu', 've čtvrtek', 'v pátek'];
@@ -70,14 +71,20 @@ function drawExam(random, theme) {
   const sum = table.map(day => day[limitSeries]).reduce(add);
   const difference = Math.abs(table[days[0]][series] - table[days[1]][series]);
   const best = revenues.indexOf(Math.max(...revenues));
+  // V polovině tvrzení je hodnota tak daleko od pravdy, že stačí odhad po desítkách.
+  const nearDistance = isTrue[0] ? 5 : 0;
+  const limitDistance = sum > 50 && random() < 0.5 ? 5 * randomInt(random, 6, 8) : nearDistance;
+  const wrongDifferences = random() < 0.5
+    ? [5, 10, 15, 20, 25, 30, 35, 40, 45].filter(value => Math.abs(value - difference) >= 20)
+    : [difference - 5, difference + 5].filter(value => value > 0);
   return {
     theme,
     prices,
     sold,
     last,
     statements: [
-      { series: limitSeries, limit: isTrue[0] ? sum - 5 : sum },
-      { series, days, difference: isTrue[1] ? difference : difference + (difference > 5 ? pick(random, [-5, 5]) : 5) },
+      { series: limitSeries, limit: isTrue[0] ? sum - limitDistance : sum + limitDistance },
+      { series, days, difference: isTrue[1] ? difference : pick(random, wrongDifferences) },
       { day: isTrue[2] ? best : pick(random, [0, 1, 2, 3, 4].filter(day => day !== best)) },
     ],
   };

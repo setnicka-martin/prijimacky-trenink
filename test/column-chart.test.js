@@ -47,6 +47,7 @@ test('součet a rozdíl dvou dnů', () => {
 
 test('úroveň zkoušky: tvrzení vyhodnocená z tabulky', () => {
   const trueCounts = [0, 0, 0];
+  const farCounts = [0, 0];
   forRandomTasks(2, ({ picture, questions }, { prices, sold, last, statements }) => {
     assert.deepEqual(readChart(picture), [...sold.flat(), last.total]);
     let third = 0;
@@ -69,6 +70,19 @@ test('úroveň zkoušky: tvrzení vyhodnocená z tabulky', () => {
     assert.deepEqual(questions.map(question => question.answer), truths.map(isTrue => (isTrue ? 'Ano' : 'Ne')));
     assert.equal(table.filter(day => table.every(other => revenue(other) <= revenue(day))).length, 1);
     truths.forEach((isTrue, i) => { if (isTrue) trueCounts[i]++; });
+    if (Math.abs(sum - limited.limit) >= 30) {
+      farCounts[0]++;
+      // Závěr musí vyjít i s počty zaokrouhlenými na desítky.
+      for (const round of [Math.floor, Math.ceil]) {
+        const estimate = table.reduce((all, day) => all + 10 * round(day[limited.series] / 10), 0);
+        assert.equal(estimate > limited.limit, truths[0]);
+      }
+    } else assert.ok(limited.limit === sum || limited.limit === sum - 5);
+    const distance = Math.abs(Math.abs(a - b) - compared.difference);
+    if (distance >= 20) farCounts[1]++;
+    else assert.ok(distance === 0 || distance === 5);
   });
   for (const count of trueCounts) assert.ok(count > 400 && count < 600, `pravdivých ${count} z 1000`);
+  assert.ok(farCounts[0] > 300 && farCounts[0] < 500, `odhad stačí u ${farCounts[0]} z 1000`);
+  assert.ok(farCounts[1] > 200 && farCounts[1] < 300, `odhad stačí u ${farCounts[1]} z 1000`);
 });

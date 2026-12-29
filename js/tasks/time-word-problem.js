@@ -1,8 +1,9 @@
 import { add, divide, multiply, subtract } from './arithmetic.js';
-import { drawUntil, pick, randomInt, shuffle } from './helpers.js';
+import { drawUntil, pick, randomInt } from './helpers.js';
 
 export const id = 'time-word-problem';
 export const title = 'Slovní úloha s časem';
+export const streakLevels = [2];
 
 const THEMES = [
   {
@@ -46,17 +47,22 @@ export function drawParameters(level, random) {
   if (level === 1) return drawUntil(draw, parameters => getTotal(parameters) % 2 === 0);
 
   const parameters = drawUntil(
-    () => ({ ...draw(), difference: 5 * randomInt(random, 1, 8), ask: pick(random, ['shorter', 'longer']) }),
+    // Od rozdílu 15 minut se na stejnou stranu od poloviny vejdou dvě možnosti.
+    () => ({ ...draw(), difference: 5 * randomInt(random, 3, 8), ask: pick(random, ['shorter', 'longer']) }),
     drawn => {
       const doubled = getTotal(drawn) - drawn.difference;
-      return doubled % 2 === 0 && doubled / 2 >= 20;
+      return doubled % 2 === 0 && doubled / 2 >= 40;
     });
-  const { shorter, longer, doubled } = splitTime(parameters);
-  const [answer, other] = parameters.ask === 'shorter' ? [shorter, longer] : [longer, shorter];
-  // Typické chyby: druhá z obou částí, zapomenuté dělení dvěma, chyba v počítání.
-  const mistakes = [other, doubled, answer - 10, answer + 10, answer + 5, answer + 30];
-  const wrong = [...new Set(mistakes)].filter(minutes => minutes > 0 && minutes !== answer);
-  return { ...parameters, wrong: shuffle(random, wrong).slice(0, 4) };
+  const { shorter, longer } = splitTime(parameters);
+  // Obě části jsou v nabídce ještě jednou, posunuté o méně než polovinu rozdílu. Rozdíl ze zadání tak mají dvě dvojice
+  // a na stejné straně od poloviny jako odpověď je právě jedna chybná možnost. Pátá je na opačné straně.
+  const shift = pick(random, [-5, 5]) * randomInt(random, 1, Math.ceil(parameters.difference / 10) - 1);
+  const parts = [shorter, longer, shorter + shift, longer + shift];
+  const distance = 5 * randomInt(random, 1, 4);
+  const [answer, fifth] = parameters.ask === 'shorter'
+    ? [shorter, Math.max(...parts) + distance]
+    : [longer, Math.min(...parts) - distance];
+  return { ...parameters, wrong: [...parts, fifth].filter(minutes => minutes !== answer) };
 }
 
 export function build(level, parameters) {

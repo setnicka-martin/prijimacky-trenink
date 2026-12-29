@@ -23,6 +23,6 @@ const choiceQuestion = {
 
 export const taskTypes = [
   ...[1, 2, 3, 4, 5, 6].map(number => createType(number, [numberQuestion])),
-  createType(7, [choiceQuestion]),
+  { ...createType(7, [choiceQuestion]), streakLevels: [2] },
   createType(8, [numberQuestion, choiceQuestion]),
 ];

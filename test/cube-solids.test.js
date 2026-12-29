@@ -60,6 +60,7 @@ const VIEW_STARTS = {
   front: 'Při pohledu zepředu určí výšku každého sloupce',
   right: 'Při pohledu zprava určí výšku každého sloupce',
 };
+const countDifferent = (a, b) => a.filter(square => !b.some(other => String(other) === String(square))).length;
 const countCubes = picture => picture.match(/<polygon /g).length / 3;
 
 const CHECKS = {
@@ -69,10 +70,13 @@ const CHECKS = {
     const depth = heights.filter(row => row.some(Boolean)).length;
     return [countCubes(picture), width * depth * Math.max(...heights.flat()) - countCubes(picture)];
   },
-  view: ({ heights, view }, { questions, solution }) => {
+  view: ({ heights, view, choices }, { questions, solution }) => {
     assert.ok(solution[0].startsWith(VIEW_STARTS[view]), solution[0]);
     const { answer } = questions[0];
     const squares = JSON.parse(answer);
+    // Každá možnost se ostatním podobá stejně: součet rozdílných čtverečků je u všech stejný.
+    const sums = choices.map(a => choices.reduce((sum, b) => sum + countDifferent(a, b) + countDifferent(b, a), 0));
+    assert.equal(new Set(sums).size, 1, JSON.stringify(choices));
     if (view === 'top') {
       assert.equal(squares.length, heights.flat().filter(Boolean).length);
     } else {

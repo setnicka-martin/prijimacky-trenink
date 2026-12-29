@@ -3,14 +3,17 @@ import { createGenerator, drawUntil, pick, plural, randomInt, shuffle } from './
 
 export const id = 'cube-solids';
 export const title = 'Tělesa z krychliček';
+export const streakLevels = [0, 1, 2];
 
 // Krychlička je [x, y, z]: x doprava, y dozadu, z nahoru. Na obrázku se y kreslí šikmo doprava nahoru.
 const DEPTH = 0.45;
+// Obrazec je schodiště opřené o roh corner: [je vpravo, je nahoře].
 const VIEWS = {
-  top: { name: 'shora', project: ([x, y]) => [x, y] },
-  front: { name: 'zepředu', project: ([x, , z]) => [x, z] },
-  right: { name: 'zprava', project: ([, y, z]) => [y, z] },
+  top: { name: 'shora', project: ([x, y]) => [x, y], corner: [false, true] },
+  front: { name: 'zepředu', project: ([x, , z]) => [x, z], corner: [false, false] },
+  right: { name: 'zprava', project: ([, y, z]) => [y, z], corner: [true, false] },
 };
+const SQUARES = [0, 1, 2].flatMap(a => [0, 1, 2].map(b => [a, b]));
 const DIRECTIONS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 // Otočení o čtvrt kruhu kolem svislé osy a kolem osy x, jejich skládáním vznikne všech 24 poloh.
 const TURNS = [([x, y, z]) => [-y, x, z], ([x, y, z]) => [x, -z, y]];
@@ -52,23 +55,44 @@ function drawMissing(random) {
   });
 }
 
+// Nabídka: správný obrazec, jiný pohled nebo zrcadlový obraz a oba ještě jednou se stejným čtverečkem navíc nebo bez něj.
+// Každá možnost se tak ostatním podobá stejně a správnou neprozradí.
 function drawView(random, names) {
+  const isAdded = random() < 0.5;
   return drawUntil(() => {
     const heights = drawHeights(random, 3, 3, 3);
     const view = pick(random, names);
     const cubes = toCubes(heights);
     const answer = project(cubes, view);
-    // Chybné možnosti: jiný pohled, zrcadlový obraz a obrazec s jedním čtverečkem navíc nebo bez něj.
-    const candidates = [
-      ...Object.keys(VIEWS).map(name => project(cubes, name)),
-      normalize(answer.map(([a, b]) => [-a, b])),
-      ...answer.map((_, i) => normalize(answer.filter((square, j) => j !== i))),
-      ...answer.map(([a, b]) => normalize([...answer, [a + 1, b]])),
-    ].filter(squares => squares.length > 1 && new Set(squares.map(String)).size === squares.length);
-    const wrong = shuffle(random, [...new Set(candidates.map(squares => JSON.stringify(squares)))]
-      .filter(text => text !== JSON.stringify(answer))).slice(0, 3).map(text => JSON.parse(text));
-    return { heights, view, choices: shuffle(random, [answer, ...wrong]) };
-  }, ({ choices }) => choices.length === 4);
+    const { corner: [isRight, isTop] } = VIEWS[view];
+    const others = [
+      ...Object.keys(VIEWS).filter(name => name !== view).map(name => [project(cubes, name), VIEWS[name].corner]),
+      [normalize(answer.map(([a, b]) => [-a, b])), [!isRight, isTop]],
+    ];
+    const offers = others.flatMap(([other, corner]) => SQUARES.map(square => [
+      answer, other, changeSquare(answer, square, isAdded, VIEWS[view].corner), changeSquare(other, square, isAdded, corner),
+    ])).filter(choices => choices.every(Boolean) && new Set(choices.map(String)).size === 4);
+    return { heights, view, choices: offers.length > 0 ? shuffle(random, pick(random, offers)) : null };
+  }, ({ choices }) => choices !== null);
+}
+
+// Přidá nebo ubere čtvereček, null, když to nejde nebo obrazec přestane být schodištěm.
+function changeSquare(squares, square, isAdded, corner) {
+  const rest = squares.filter(other => String(other) !== String(square));
+  if ((rest.length === squares.length) !== isAdded) return null;
+  const changed = isAdded ? [...rest, square] : rest;
+  return isStaircase(changed, corner) ? normalize(changed) : null;
+}
+
+// Vede od každého čtverečku k rohu plná řada i plný sloupec? Obrazec musí začínat na nule, jinak by se v nabídce posunul.
+function isStaircase(squares, corner) {
+  const used = new Set(squares.map(String));
+  return [0, 1].every(axis => {
+    const values = squares.map(square => square[axis]);
+    const edge = corner[axis] ? Math.max(...values) : 0;
+    return Math.min(...values) === 0 && squares.every(square =>
+      square[axis] === edge || used.has(String(square.with(axis, square[axis] + (corner[axis] ? 1 : -1)))));
+  });
 }
 
 function buildCount({ heights }) {

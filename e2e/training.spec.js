@@ -111,6 +111,25 @@ test('s bronzem přijde po chybě nová úloha a dokončená lekce dá stříbro
   expect(state.firstAttempts['practice-1'][0]).toEqual([false, true, true, true]);
 });
 
+test('lekce s výběrem končí až třemi správnými v řadě', async ({ page }) => {
+  await openWithProgress(page, { version: 2, stars: { 'practice-7': [star(1), star(1), star(0)] }, days: {}, seen: {} });
+  await openTask(page, 'Cvičný typ 7', 'Úroveň zkoušky');
+  await expect(page.getByText('Správně v řadě 0 ze 3 · zbývají 3 · zodpovězeno 0')).toBeVisible();
+  await completeLesson(page, [true, true]);
+  await page.getByRole('button', { name: 'Další úloha' }).click();
+  const text = await page.getByText(/^Cvičná úloha/).textContent();
+  await answer(page, false);
+  await expect(page.getByText('Správně v řadě 0 ze 3 · zbývají 3 · zodpovězeno 3')).toBeVisible();
+  await expect(page.getByText('Počítá se znovu od nuly. Lekce skončí po 3 úlohách správně v řadě.')).toBeVisible();
+  await page.getByRole('button', { name: 'Další úloha' }).click();
+  await expect(page.getByText(/^Cvičná úloha/)).not.toHaveText(text);
+  await completeLesson(page);
+  await expect(page.getByRole('heading', { name: 'Lekce je splněná!' })).toBeVisible();
+  const state = JSON.parse(await readProgress(page));
+  expect(state.stars['practice-7'][2].color).toBe(1);
+  expect(state.firstAttempts['practice-7'][2]).toEqual([true, true, false, true, true, true]);
+});
+
 test('téma jde přeskočit hned od první úlohy a zůstane označené textem Přeskočeno', async ({ page }) => {
   await page.goto('./');
   await page.getByRole('button', { name: 'Další lekce' }).click();

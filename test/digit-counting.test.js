@@ -4,13 +4,12 @@ import { build, drawParameters } from '../js/tasks/digit-counting.js';
 import { createRandom } from './random.js';
 
 test('klíč CERMATu', () => {
-  const [question] = build(2, { kind: 'all', digit: 4, last: 100, wrong: [10, 11, 19, 21] }).questions;
-  assert.equal(question.answer, '20krát');
-  assert.deepEqual(question.choices, ['10krát', '11krát', '19krát', '20krát', '21krát']);
+  const [question] = build(2, { kind: 'all', digit: 4, last: 100 }).questions;
+  assert.equal(question.answer, 20);
 });
 
 test('postup popíše jediné číslo bez rozsahu', () => {
-  const getSteps = last => build(2, { kind: 'all', digit: 1, last, wrong: [] }).solution;
+  const getSteps = last => build(2, { kind: 'all', digit: 1, last }).solution;
   assert.ok(getSteps(100).includes('Stovky: číslo 100, celkem 1.'));
   assert.ok(getSteps(110).includes('Stovky: čísla od 100 do 110, celkem 110 − 99 = 11.'));
   forRandomTasks(2, 'all', (questions, parameters) => {
@@ -58,13 +57,9 @@ test('jednotky a desítky zvlášť', () => {
 });
 
 test('všechny výskyty číslice', () => {
-  const positions = new Set();
   forRandomTasks(2, 'all', ([question], { digit, last }) => {
-    assert.equal(question.answer, `${countDigit(digit, last, () => true)}krát`, `${digit} do ${last}`);
-    assert.equal(question.choices.length, 5);
-    positions.add(question.choices.indexOf(question.answer));
+    assert.equal(question.answer, countDigit(digit, last, () => true), `${digit} do ${last}`);
   });
-  assert.ok(positions.size > 1, 'správná možnost není pořád na stejném místě');
 });
 
 for (const level of [0, 1]) {

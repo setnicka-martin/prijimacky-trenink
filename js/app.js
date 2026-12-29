@@ -1,7 +1,7 @@
 // Obrazovky a obsluha tlačítek. Jediné místo, které sahá na stránku, úložiště, čas a náhodu.
 import {
   LESSON_SIZE, PARAMETERS_VERSION, addFinishedLesson, addFirstAttempt, addSeen, answerLesson, chooseNext, createLesson,
-  describeLesson, drawParameters, findUnfinished, removeUnfinished,
+  describeLesson, drawParameters, findUnfinished, needsStreak, removeUnfinished,
 } from './lesson.js';
 import {
   applyLesson, dayStreak, getLowestColor, getReward, getStarMoney, getTypeStars, isDue, isUnlocked, masterRank, skipLesson, toDateKey,
@@ -355,7 +355,7 @@ function showLevels(type) {
         element('span', { className: 'note' }, describeStar(type, level, today)),
         element('span', { className: 'note' }, describeStatistics(type.id, level)),
         ...(star.skipped ? [element('span', { className: 'note' }, 'Přeskočeno')] : []),
-        ...(unfinished ? [element('span', { className: 'note' }, `Rozdělaná lekce: ${describeLesson(unfinished)}`)] : []));
+        ...(unfinished ? [element('span', { className: 'note' }, `Rozdělaná lekce: ${describeLesson(unfinished, needsStreak(type, level))}`)] : []));
       return item;
     }));
 }
@@ -368,7 +368,10 @@ function describeStar(type, level, today) {
   if (star.color === 3) return 'Hvězda je zlatá, lekce ji už nezmění.';
   const next = NEXT_COLOR_NAMES[star.color];
   const raised = describeRaised(typeStars, applyLesson(state.stars, typeIds, type.id, level, today));
-  if (raised) return `Jde získat ${raised}. 3 úlohy, ${star.color === 0 ? 'chyby jdou opravit' : 'místo chybné přijde nová'}.`;
+  if (raised) {
+    const repair = star.color === 0 ? 'chyby jdou opravit' : 'místo chybné přijde nová';
+    return `Jde získat ${raised}. 3 úlohy${needsStreak(type, level) ? ' správně v řadě' : `, ${repair}`}.`;
+  }
   const from = isDue(star, today) ? '' : ` od ${formatDate(star.from)}`;
   const condition = star.color <= getLowestColor(state.stars, typeIds) ? ''
     : `, až bude ${NEXT_COLOR_NAMES[star.color - 1]} ve všech tématech a obtížnostech`;
@@ -591,7 +594,7 @@ function showTask() {
   saveState(localStorage, state);
 
   const task = type.build(level, queue[0].parameters);
-  const progress = element('p', { className: 'note' }, describeLesson(lesson));
+  const progress = element('p', { className: 'note' }, describeLesson(lesson, needsStreak(type, level)));
   const questions = task.questions.map(createQuestion);
   const submit = element('button', { type: 'submit', className: 'primary', disabled: true }, 'Zkontrolovat');
   const actions = element('div', {}, submit, ...createGuideButtons(type, () => openGuide(0)), createSkipButton());
@@ -683,19 +686,21 @@ function showResult(task, isCorrect, progress) {
   if (!readState()) return;
   const { type, level, queue: [answeredTask] } = lesson;
   const hasBronze = getTypeStars(state.stars, type.id)[level].color > 0;
+  const isStreak = needsStreak(type, level);
   const { choices } = answeredTask.parameters;
   // V opravném kole mají možnosti jiné pořadí.
   if (!isCorrect && choices) choices.push(choices.shift());
-  // S bronzem je každá úloha nová, bez něj jen první tři.
-  if (hasBronze || lesson.answered < LESSON_SIZE) {
+  // S bronzem a v lekci s řadou je každá úloha nová, jinak jen první tři.
+  if (hasBronze || isStreak || lesson.answered < LESSON_SIZE) {
     state.firstAttempts = addFirstAttempt(state.firstAttempts ?? {}, type.id, level, isCorrect);
   }
-  lesson = answerLesson(lesson, isCorrect, hasBronze);
-  progress.textContent = describeLesson(lesson);
+  lesson = answerLesson(lesson, isCorrect, hasBronze, isStreak);
+  progress.textContent = describeLesson(lesson, isStreak);
   if (lesson.queue.length > 0) {
     keepUnfinished();
     saveState(localStorage, state);
   }
+  const afterMistake = hasBronze ? 'Místo této úlohy přijde na konci lekce nová.' : 'Úloha se na konci lekce vrátí.';
   const solution = element('div', { className: 'panel' },
     element('h2', {}, 'Postup řešení'),
     element('ul', { className: 'solution' }, ...task.solution.map(step => element('li', {}, ...createText(step)))));
@@ -705,7 +710,7 @@ function showResult(task, isCorrect, progress) {
     // Přesune se sem z horní části úlohy, která po posunu stránky není na mobilu vidět.
     progress,
     ...(lesson.queue.length === 0 ? [...finishLesson(), solution] : [
-      ...(isCorrect ? [] : [element('p', {}, hasBronze ? 'Místo této úlohy přijde na konci lekce nová.' : 'Úloha se na konci lekce vrátí.')]),
+      ...(isCorrect ? [] : [element('p', {}, isStreak ? 'Počítá se znovu od nuly. Lekce skončí po 3 úlohách správně v řadě.' : afterMistake)]),
       solution,
       button('Další úloha', showTask, 'primary'),
       // Místo chybné úlohy je na konci fronty.

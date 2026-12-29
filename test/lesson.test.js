@@ -57,6 +57,19 @@ test('všechny posloupnosti do 8 odpovědí', () => {
   walk({ ...createLesson(), queue: ['a', 'b', 'c'] }, [], null);
 });
 
+test('lekce s řadou končí až třemi správnými po sobě, chyba začne od tří nových úloh', () => {
+  const walk = (lesson, answers) => {
+    const last = answers.slice(answers.lastIndexOf(false) + 1);
+    assert.equal(lesson.queue.length, 3 - last.length);
+    assert.equal(lesson.answered, answers.length);
+    if (answers.at(-1) === false) assert.deepEqual(lesson.queue, [null, null, null]);
+    if (lesson.queue.length === 0 || answers.length === 8) return;
+    for (const isCorrect of [true, false]) walk(answerLesson(lesson, isCorrect, answers.length % 2 === 0, true), [...answers, isCorrect]);
+  };
+  walk({ ...createLesson(), queue: ['a', 'b', 'c'] }, []);
+  assert.equal(describeLesson({ queue: [null], answered: 5 }, true), 'Správně v řadě 2 ze 3 · zbývá 1 · zodpovězeno 5');
+});
+
 test('s bronzem přijde místo chybné úlohy na konec nová', () => {
   const lesson = { ...createLesson(), queue: ['a', 'b', 'c'] };
   assert.deepEqual(answerLesson(lesson, false, true), { queue: ['b', 'c', null], answered: 1 });

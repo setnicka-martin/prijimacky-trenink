@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { DEFAULT_SCHEDULE, parseSchedule } from '../js/schedule.js';
 import { modules } from '../js/modules.js';
-import { PARAMETERS_VERSION } from '../js/lesson.js';
+import { PARAMETERS_VERSION, needsStreak } from '../js/lesson.js';
 import { formatNumber } from '../js/tasks/helpers.js';
 import { checkCzech } from './czech-texts.js';
 import { createRandom } from './random.js';
@@ -20,7 +20,14 @@ for (const type of taskTypes) {
   for (const level of [0, 1, 2]) {
     test(`${type.id}, obtížnost ${level}: 1000 náhodných úloh`, () => {
       const random = createRandom(377);
-      for (let i = 0; i < 1000; i++) checkTask(type.build(level, type.drawParameters(level, random, events)));
+      let hasChoices = false;
+      for (let i = 0; i < 1000; i++) {
+        const task = type.build(level, type.drawParameters(level, random, events));
+        checkTask(task);
+        hasChoices ||= task.questions.some(question => question.choices);
+      }
+      // Hodiny mají výběr všude a řadu nikde.
+      assert.equal(needsStreak(type, level), hasChoices && modules[0].taskTypes.includes(type), 'streakLevels neodpovídají úlohám s výběrem');
     });
   }
 }
@@ -36,7 +43,7 @@ test('změněné úlohy mají nové číslo verze parametrů', () => {
       }
     }
   }
-  assert.deepEqual([PARAMETERS_VERSION, hash.digest('hex').slice(0, 12)], [3, '80c753587abb'],
+  assert.deepEqual([PARAMETERS_VERSION, hash.digest('hex').slice(0, 12)], [4, 'd4e559e585ab'],
     'Úlohy se změnily: zvyš PARAMETERS_VERSION v js/lesson.js a přepiš tady číslo i otisk.');
 });
 

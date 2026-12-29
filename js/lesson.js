@@ -9,15 +9,22 @@ export const FIRST_ATTEMPTS_KEPT = 12;
 // Lekce bez výsledků se losuje jako lekce se 3 chybami, jinak by zapadla za lekcemi, které už chyby mají.
 const WEIGHT_WITHOUT_RESULTS = 4;
 // Zvyš při každé změně parametrů úloh nebo jejich významu. Lekce rozdělaná s jiným číslem začne znovu.
-export const PARAMETERS_VERSION = 3;
+export const PARAMETERS_VERSION = 4;
 
 // Fronta úloh, null je úloha, která se vylosuje až při zobrazení.
 export function createLesson() {
   return { queue: Array(LESSON_SIZE).fill(null), answered: 0 };
 }
 
-// Správná úloha z fronty vypadne. Místo chybné přijde na konec nová, bez bronzu se na konec vrátí ta chybná. Prázdná fronta = hotová lekce.
-export function answerLesson(lesson, isCorrect, hasBronze) {
+// Téma, kde má některý druh úlohy výběr z možností, uvádí obtížnosti ve streakLevels. Lekce pak končí až třemi správnými v řadě.
+export function needsStreak(type, level) {
+  return type.streakLevels?.includes(level) ?? false;
+}
+
+// Správná úloha z fronty vypadne. Místo chybné přijde na konec nová, bez bronzu se na konec vrátí ta chybná.
+// V lekci s řadou začne po chybě fronta znovu. Prázdná fronta = hotová lekce.
+export function answerLesson(lesson, isCorrect, hasBronze, isStreak) {
+  if (isStreak && !isCorrect) return { ...lesson, ...createLesson(), answered: lesson.answered + 1 };
   const [task, ...rest] = lesson.queue;
   const queue = isCorrect ? rest : [...rest, hasBronze ? null : task];
   return { ...lesson, queue, answered: lesson.answered + 1 };
@@ -34,9 +41,9 @@ export function removeUnfinished(lessons, typeId, level, today) {
   return lessons.filter(lesson => lesson.day === today && !(lesson.typeId === typeId && lesson.level === level));
 }
 
-export function describeLesson({ queue, answered }) {
+export function describeLesson({ queue, answered }, isStreak) {
   const left = queue.length;
-  return `Splněno ${LESSON_SIZE - left} ze ${LESSON_SIZE} · ${plural(left, 'zbývá', 'zbývají', 'zbývá')} ${left} · zodpovězeno ${answered}`;
+  return `${isStreak ? 'Správně v řadě' : 'Splněno'} ${LESSON_SIZE - left} ze ${LESSON_SIZE} · ${plural(left, 'zbývá', 'zbývají', 'zbývá')} ${left} · zodpovězeno ${answered}`;
 }
 
 // Lekce pro tlačítko Další lekce: první, která zvýší hvězdu, lehké obtížnosti napřed. Když žádná není, losuje.
