@@ -450,11 +450,21 @@ function openGuide(index, task = lesson.queue[index]) {
   queue[index] = drawParameters({ drawParameters: () => type.drawSimilar(level, parameters, Math.random) }, level, state.seen[type.id]?.[level] ?? []);
   keepUnfinished();
   saveState(localStorage, state);
-  showGuide(type.build(level, parameters), type.buildGuide(level, parameters));
+  const steps = type.buildGuide(level, parameters);
+  showSteps(type.build(level, parameters), history => steps[history.length] ?? { donePicture: steps.at(-1).donePicture }, {
+    createExit: shown => createDelayedButton('Ukončit průvodce', showTask, '', shown),
+    createEnd: shown => [
+      element('h2', {}, 'Máš to! Zkouška vyšla a úloha je vyřešená.'),
+      createDelayedButton('Zkusit další úlohu', showTask, 'primary', shown),
+    ],
+  });
 }
 
-// Průvodce na jedné stránce: hotové kroky jako řádky, které jde rozkliknout, a pod nimi aktuální krok. Nic neukládá.
-function showGuide(task, steps) {
+// Kroky na jedné stránce: hotové jako řádky, které jde rozkliknout, a pod nimi aktuální. Sama nic neukládá.
+// getStep vrátí krok podle odpovědí na předchozí, na konci jen donePicture.
+function showSteps(task, getStep, { createExit, createEnd }) {
+  const history = [];
+  let part = null;
   const done = element('div', { className: 'steps' });
   const current = element('div', { className: 'step', tabIndex: -1 });
   // Kdy se naposledy změnil obsah. Tlačítka se tím posunou, prodleva proto běží znovu.
@@ -470,25 +480,23 @@ function showGuide(task, steps) {
     node?.scrollIntoView({ block: 'nearest' });
   };
 
-  const showStep = (index, explanation) => {
-    const step = steps[index];
-    if (step && step.part !== steps[index - 1]?.part) done.append(element('h2', {}, step.part));
+  const showNext = explanation => {
+    const step = getStep(history);
+    const isNewPart = step.part !== part;
     // Proč byla předchozí volba správná. S další volbou zmizí, aby zbylo místo.
     const praise = element('p', { className: 'good' }, ...createText(explanation));
-    if (step) current.replaceChildren(praise, ...createStep(step, index, praise));
-    else {
-      current.replaceChildren(praise,
-        setPicture(element('div', {}), steps.at(-1).donePicture),
-        element('h2', {}, 'Máš to! Zkouška vyšla a úloha je vyřešená.'),
-        createDelayedButton('Zkusit další úlohu', showTask, 'primary', shown));
-    }
+    if (step.question) {
+      if (isNewPart) done.append(element('h2', {}, step.part));
+      part = step.part;
+      current.replaceChildren(praise, ...createStep(step, isNewPart, praise));
+    } else current.replaceChildren(praise, setPicture(element('div', {}), step.donePicture), ...createEnd(shown));
     shown.at = performance.now();
     // Klávesnice telefonu se zavře a Tab pokračuje v novém kroku.
     current.focus({ preventScroll: true });
     scrollToStep();
   };
 
-  const createStep = (step, index, praise) => {
+  const createStep = (step, isNewPart, praise) => {
     const [right] = step.choices;
     const picture = setPicture(element('div', {}), step.picture);
     const message = element('p', { className: 'bad', role: 'status' });
@@ -501,13 +509,14 @@ function showGuide(task, steps) {
         element('p', {}, ...createText(step.question)),
         element('p', { className: 'good' }, '✓ ', ...createText(right.text)),
         element('p', {}, ...createText(right.reason))));
-      showStep(index + 1, explanation);
+      history.push(right);
+      showNext(explanation);
     };
 
     // Výpočet napíše dítě samo. Po první chybě dostane radu, po druhé výsledek.
     const showCalculation = position => {
       const { expression, result, picture: svg } = step.calculations[position];
-      const showNext = () => (position + 1 < step.calculations.length ? showCalculation(position + 1) : finish(''));
+      const proceed = () => (position + 1 < step.calculations.length ? showCalculation(position + 1) : finish(''));
       let hasMistake = false;
       setPicture(picture, svg);
       message.textContent = '';
@@ -522,12 +531,12 @@ function showGuide(task, steps) {
         event.preventDefault();
         const value = read();
         if (value === result) {
-          showNext();
+          proceed();
           return;
         }
         shown.at = performance.now();
         if (hasMistake) {
-          const next = createDelayedButton('Pokračovat', showNext, 'primary', shown);
+          const next = createDelayedButton('Pokračovat', proceed, 'primary', shown);
           form.replaceWith(element('p', { role: 'status' }, 'Vyjde ', ...createText(`${expression} = ${formatNumber(result)}.`)), next);
           next.focus();
           return;
@@ -566,17 +575,17 @@ function showGuide(task, steps) {
     }));
     return [
       element('p', { className: 'note' }, step.position),
-      element('details', { open: step.part !== steps[index - 1]?.part }, element('summary', {}, 'Zadání'), element('p', {}, ...createText(task.text)),
+      element('details', { open: isNewPart }, element('summary', {}, 'Zadání'), element('p', {}, ...createText(task.text)),
         ...task.questions.map(({ label }, i) => element('p', {}, ...createText(task.questions.length > 1 ? `${'abc'[i]}) ${label}` : label)))),
       picture,
       element('h3', {}, ...createText(step.question)),
       answers,
-      createDelayedButton('Ukončit průvodce', showTask, '', shown),
+      createExit(shown),
     ];
   };
 
   show('guide', backButton(), done, current);
-  showStep(0, '');
+  showNext('');
 }
 
 function showTask() {
@@ -607,7 +616,12 @@ function showTask() {
     event.preventDefault();
     actions.remove();
     const results = questions.map(question => question.showResult());
-    showResult(task, results.every(Boolean), progress);
+    const isCorrect = results.every(Boolean);
+    const [answeredTask] = queue;
+    if (!recordAnswer(isCorrect, progress)) return;
+    const result = finishTask(task, isCorrect, progress, answeredTask);
+    main.append(result);
+    result.scrollIntoView({ block: 'nearest' });
   });
 
   const picture = element('div', {});
@@ -615,12 +629,19 @@ function showTask() {
   picture.innerHTML = task.picture ?? '';
   show('task',
     backButton(),
-    element('h1', {}, type.title),
-    element('p', { className: 'note' }, `Obtížnost: ${module.levelNames[level]}`),
-    progress,
+    ...createTaskHeader(progress),
     element('p', {}, ...createText(task.text)),
     picture,
     form);
+}
+
+function createTaskHeader(progress) {
+  const { type, level } = lesson;
+  return [
+    element('h1', {}, type.title),
+    element('p', { className: 'note' }, `Obtížnost: ${module.levelNames[level]}`),
+    progress,
+  ];
 }
 
 // Otázka umí přečíst odpověď (null, dokud není vyplněná) a po kontrole ukázat výsledek.
@@ -682,10 +703,11 @@ function formatAnswer(question) {
   return [formatNumber(question.answer), question.unit].filter(Boolean).join(' ');
 }
 
-function showResult(task, isCorrect, progress) {
-  if (!readState()) return;
+// Zapíše odpověď do lekce a statistiky. Vrátí false, když postup nejde přečíst.
+function recordAnswer(isCorrect, progress) {
+  if (!readState()) return false;
   const { type, level, queue: [answeredTask] } = lesson;
-  const hasBronze = getTypeStars(state.stars, type.id)[level].color > 0;
+  const hasBronze = hasLessonBronze();
   const isStreak = needsStreak(type, level);
   const { choices } = answeredTask.parameters;
   // V opravném kole mají možnosti jiné pořadí.
@@ -700,25 +722,33 @@ function showResult(task, isCorrect, progress) {
     keepUnfinished();
     saveState(localStorage, state);
   }
-  const afterMistake = hasBronze ? 'Místo této úlohy přijde na konci lekce nová.' : 'Úloha se na konci lekce vrátí.';
+  return true;
+}
+
+function hasLessonBronze() {
+  return getTypeStars(state.stars, lesson.type.id)[lesson.level].color > 0;
+}
+
+// Ukončí úlohu zapsanou přes recordAnswer: vrátí výsledek a po poslední úloze zapíše i dokončenou lekci. Volá se jen jednou.
+function finishTask(task, isCorrect, progress, answeredTask) {
+  const { type, level } = lesson;
+  const afterMistake = hasLessonBronze() ? 'Místo této úlohy přijde na konci lekce nová.' : 'Úloha se na konci lekce vrátí.';
   const solution = element('div', { className: 'panel' },
     element('h2', {}, 'Postup řešení'),
     element('ul', { className: 'solution' }, ...task.solution.map(step => element('li', {}, ...createText(step)))));
 
-  const result = element('section', { className: 'result' },
+  return element('section', { className: 'result' },
     element('h2', {}, isCorrect ? 'Správně!' : 'Tentokrát chybně'),
     // Přesune se sem z horní části úlohy, která po posunu stránky není na mobilu vidět.
     progress,
     ...(lesson.queue.length === 0 ? [...finishLesson(), solution] : [
-      ...(isCorrect ? [] : [element('p', {}, isStreak ? 'Počítá se znovu od nuly. Lekce skončí po 3 úlohách správně v řadě.' : afterMistake)]),
+      ...(isCorrect ? [] : [element('p', {}, needsStreak(type, level) ? 'Počítá se znovu od nuly. Lekce skončí po 3 úlohách správně v řadě.' : afterMistake)]),
       solution,
       button('Další úloha', showTask, 'primary'),
       // Místo chybné úlohy je na konci fronty.
       ...(isCorrect ? [] : createGuideButtons(type, () => openGuide(lesson.queue.length - 1, answeredTask))),
       createSkipButton(),
     ]));
-  main.append(result);
-  result.scrollIntoView({ block: 'nearest' });
 }
 
 // Zapíše dokončenou lekci a vrátí prvky pro její závěr.
