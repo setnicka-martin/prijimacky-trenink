@@ -5,7 +5,7 @@ import {
 } from '../js/progress.js';
 
 if (new Date(2027, 0, 1).getTimezoneOffset() !== -60 || new Date(2027, 6, 1).getTimezoneOffset() !== -120) {
-  throw new Error('Testy musí běžet v pásmu Europe/Prague, nastavte proměnnou TZ=Europe/Prague.');
+  throw new Error('Testy musí běžet v pásmu Europe/Prague, spusťte je přes npm test.');
 }
 
 const TODAY = '2027-01-10';

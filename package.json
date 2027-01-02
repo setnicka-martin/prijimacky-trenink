@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test",
+    "test": "node --import ./test/timezone.js --test",
     "e2e": "playwright test e2e/ --project=mobil",
     "e2e:full": "playwright test e2e/"
   },

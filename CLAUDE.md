@@ -3,7 +3,7 @@
 ## Vývoj
 
 - Potřeba je Node.js 22 nebo novější a nainstalovaný Chrome. Závislosti: `npm ci`.
-- Testy: `npm test` a `npm run e2e`. `npm test` vyžaduje pásmo Europe/Prague, na stroji v jiném pásmu nastav proměnnou `TZ=Europe/Prague`.
+- Testy: `npm test` a `npm run e2e`.
 - Místní spuštění: `node e2e/server.js . 4180`, adresa `http://127.0.0.1:4180/prijimacky-trenink/`.
 - Push do `master` aplikaci po zelených testech vydá.
 

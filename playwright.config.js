@@ -5,6 +5,9 @@ import { defineConfig, devices } from '@playwright/test';
 const PORT = 20000 + createHash('sha256').update(import.meta.dirname.toLowerCase()).digest().readUInt32BE() % 10000;
 const URL = `http://127.0.0.1:${PORT}/prijimacky-trenink/`;
 
+// Bez UTF-8 Chrome v kontejneru nenačte soubor, který má v cestě diakritiku.
+process.env.LC_ALL ||= 'C.UTF-8';
+
 export default defineConfig({
   testDir: '.',
   testMatch: '**/*.spec.js',
